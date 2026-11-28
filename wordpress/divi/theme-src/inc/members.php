@@ -1,0 +1,388 @@
+<?php
+/**
+ * Member profiles (সদস্য).
+ *
+ * - The post type "bmpc_member" and its fields ("সদস্যের তথ্য") are managed in ACF (ACF → Post Types / Field Groups;
+ *   exported to wordpress/acf/). This file only adds behaviour:
+ * - every join-form submission becomes a member profile (status "আবেদন জমা");
+ * - the photo is copied to the Media Library for the public directory;
+ * - uploaded ID documents stay in Fluent Forms' folder, which is closed to the web, and open for admins only;
+ * - approving a member assigns the next member number (BMPC-২০২৬-০০০১);
+ * - admin list columns and a status filter;
+ * - the public directory shortcode [bmpc_members] (approved members only: name, photo, district, parent's name).
+ */
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+const BMPC_MEMBER_TYPE = 'bmpc_member';
+
+/** Status values stored in the ACF "status" field, with their Bangla labels. */
+function bmpc_member_statuses() {
+	return array(
+		'submitted' => 'আবেদন জমা',
+		'review'    => 'যাচাই চলছে',
+		'approved'  => 'অনুমোদিত',
+		'rejected'  => 'বাতিল',
+	);
+}
+
+/** Only the membership form creates profiles (matched by title, so a re-import with a new ID still works). */
+function bmpc_is_join_form( $form ) {
+	$title = is_object( $form ) && isset( $form->title ) ? (string) $form->title : '';
+	return 0 === strpos( $title, 'সদস্য আবেদন ফর্ম' );
+}
+
+/** Save one field: through ACF when it is loaded (keeps the field reference), plain post meta otherwise. */
+function bmpc_member_set( $post_id, $name, $value ) {
+	if ( function_exists( 'update_field' ) ) {
+		update_field( 'field_bmpc_' . $name, $value, $post_id );
+	} else {
+		update_post_meta( $post_id, $name, $value );
+	}
+}
+
+function bmpc_member_get( $post_id, $name ) {
+	return function_exists( 'get_field' ) ? get_field( $name, $post_id ) : get_post_meta( $post_id, $name, true );
+}
+
+/** Map an uploaded file URL inside wp-content/uploads to its path on disk (false if it is anywhere else). */
+function bmpc_upload_url_to_path( $url ) {
+	$up   = wp_get_upload_dir();
+	$base = trailingslashit( $up['baseurl'] );
+	$url  = set_url_scheme( (string) $url, wp_parse_url( $base, PHP_URL_SCHEME ) );
+	if ( 0 !== strpos( $url, $base ) ) { return false; }
+	$rel  = ltrim( substr( $url, strlen( $base ) ), '/' );
+	if ( false !== strpos( $rel, '..' ) ) { return false; }
+	$path = trailingslashit( $up['basedir'] ) . $rel;
+	return file_exists( $path ) ? $path : false;
+}
+
+/** Form value → plain string (radios and selects arrive as strings, checkboxes as arrays). */
+function bmpc_form_value( $data, $key ) {
+	if ( ! isset( $data[ $key ] ) ) { return ''; }
+	$v = $data[ $key ];
+	if ( is_array( $v ) ) { $v = implode( ', ', array_filter( array_map( 'strval', $v ) ) ); }
+	return sanitize_text_field( (string) $v );
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Join form submission → member profile                            */
+/* ------------------------------------------------------------------ */
+add_action( 'fluentform/submission_inserted', 'bmpc_member_from_submission', 20, 3 );
+
+function bmpc_member_from_submission( $entry_id, $data, $form ) {
+	if ( ! bmpc_is_join_form( $form ) || ! post_type_exists( BMPC_MEMBER_TYPE ) ) { return; }
+
+	$name = bmpc_form_value( $data, 'name_bn' );
+	$post_id = wp_insert_post( array(
+		'post_type'   => BMPC_MEMBER_TYPE,
+		'post_status' => 'publish', // the type is admin-only; "status" below decides what is public
+		'post_title'  => $name ? $name : 'নাম ছাড়া আবেদন',
+	), true );
+	if ( is_wp_error( $post_id ) || ! $post_id ) { return; }
+
+	$map = array(
+		'name_bn' => 'name_bn', 'name_en' => 'name_en', 'dob' => 'dob', 'gender' => 'gender', 'blood' => 'blood',
+		'job' => 'job', 'workplace' => 'workplace', 'location' => 'location',
+		'relation' => 'parent_relation', 'ff_status' => 'parent_status', 'ff_name' => 'parent_name', 'gazette' => 'gazette',
+		'id_type' => 'id_type', 'nid' => 'nid', 'phone' => 'phone', 'email' => 'email',
+		'division' => 'division', 'district' => 'district', 'upazila' => 'upazila', 'village' => 'village',
+		'postcode' => 'postcode', 'address' => 'address', 'abroad_city' => 'abroad_city', 'abroad_country' => 'abroad_country',
+	);
+	foreach ( $map as $form_key => $field ) {
+		$value = 'address' === $form_key && isset( $data['address'] ) ? sanitize_textarea_field( (string) $data['address'] ) : bmpc_form_value( $data, $form_key );
+		if ( '' !== $value ) { bmpc_member_set( $post_id, $field, $value ); }
+	}
+	bmpc_member_set( $post_id, 'status', 'submitted' );
+	bmpc_member_set( $post_id, 'show_in_directory', 1 );
+	bmpc_member_set( $post_id, 'entry_id', (int) $entry_id );
+	bmpc_member_set( $post_id, 'submitted_at', bmpc_bn_date() );
+
+	// Photo: copy into the Media Library (public, for the directory). The original stays with the entry.
+	$photos = isset( $data['photo'] ) ? (array) $data['photo'] : array();
+	if ( $photos ) {
+		$src = bmpc_upload_url_to_path( reset( $photos ) );
+		if ( $src ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			$tmp = wp_tempnam( basename( $src ) );
+			if ( $tmp && copy( $src, $tmp ) ) {
+				$ext  = strtolower( pathinfo( $src, PATHINFO_EXTENSION ) );
+				$file = array( 'name' => 'bmpc-member-' . $post_id . '.' . $ext, 'tmp_name' => $tmp );
+				$att  = media_handle_sideload( $file, $post_id, $name );
+				if ( is_wp_error( $att ) ) {
+					wp_delete_file( $tmp );
+				} else {
+					update_post_meta( $att, '_wp_attachment_image_alt', $name );
+					set_post_thumbnail( $post_id, $att );
+					bmpc_member_set( $post_id, 'photo', $att );
+				}
+			}
+		}
+	}
+
+	// Documents: remember where they are; they are served to admins by bmpc_member_doc() below.
+	$docs = array();
+	foreach ( array( 'doc_cert' => 'বীর মুক্তিযোদ্ধা সনদ / গেজেট / পরিচয়পত্র', 'doc_nid' => 'NID / পাসপোর্ট', 'photo' => 'পাসপোর্ট সাইজ ছবি (মূল ফাইল)' ) as $key => $label ) {
+		foreach ( isset( $data[ $key ] ) ? (array) $data[ $key ] : array() as $url ) {
+			$path = bmpc_upload_url_to_path( $url );
+			if ( $path ) {
+				$docs[] = array( 'label' => $label, 'path' => str_replace( trailingslashit( wp_get_upload_dir()['basedir'] ), '', $path ) );
+			}
+		}
+	}
+	update_post_meta( $post_id, '_bmpc_docs', $docs );
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Uploaded documents: closed to the web, open to admins            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Close Fluent Forms' upload folder to direct web access (ID scans live there). The temp folder stays open, because
+ * the form shows a preview of each file while it is being filled in. Runs on admin page loads; writes only once.
+ */
+add_action( 'admin_init', 'bmpc_protect_form_uploads' );
+function bmpc_protect_form_uploads() {
+	$dir = trailingslashit( wp_get_upload_dir()['basedir'] ) . 'fluentform';
+	if ( ! is_dir( $dir ) ) { return; }
+	$deny  = "# BMPC: member documents are opened through WordPress (admins only).\n"
+		. "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder Deny,Allow\nDeny from all\n</IfModule>\n";
+	$allow = "# BMPC: previews while the form is being filled in.\n"
+		. "<IfModule mod_authz_core.c>\nRequire all granted\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder Allow,Deny\nAllow from all\n</IfModule>\n";
+	$files = array( $dir . '/.htaccess' => $deny );
+	if ( is_dir( $dir . '/temp' ) ) { $files[ $dir . '/temp/.htaccess' ] = $allow; }
+	foreach ( $files as $path => $rules ) {
+		$current = file_exists( $path ) ? (string) @file_get_contents( $path ) : ''; // phpcs:ignore
+		if ( false === strpos( $current, '# BMPC:' ) ) {
+			@file_put_contents( $path, $rules . "\n" . $current ); // phpcs:ignore -- keeps Fluent's own rules below ours
+		}
+	}
+}
+
+/** "কাগজপত্র" box on the member edit screen. */
+add_action( 'add_meta_boxes_' . BMPC_MEMBER_TYPE, function () {
+	add_meta_box( 'bmpc-member-docs', 'কাগজপত্র', 'bmpc_member_docs_box', BMPC_MEMBER_TYPE, 'side', 'high' );
+} );
+
+function bmpc_member_docs_box( $post ) {
+	$docs = (array) get_post_meta( $post->ID, '_bmpc_docs', true );
+	$docs = array_filter( $docs );
+	if ( ! $docs ) { echo '<p>কোনো কাগজপত্র জমা দেওয়া হয়নি।</p>'; return; }
+	echo '<ul style="margin:0">';
+	foreach ( array_values( $docs ) as $i => $doc ) {
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=bmpc_doc&post=' . $post->ID . '&i=' . $i ), 'bmpc_doc_' . $post->ID );
+		echo '<li style="margin:0 0 8px"><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $doc['label'] ) . '</a></li>';
+	}
+	echo '</ul><p class="description">শুধু অ্যাডমিন খুলতে পারেন। সরাসরি লিংকে ফাইলগুলো বন্ধ।</p>';
+}
+
+add_action( 'admin_post_bmpc_doc', 'bmpc_member_doc' );
+function bmpc_member_doc() {
+	$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+	$i       = isset( $_GET['i'] ) ? absint( $_GET['i'] ) : 0;
+	check_admin_referer( 'bmpc_doc_' . $post_id );
+	if ( ! $post_id || BMPC_MEMBER_TYPE !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		wp_die( 'এই ফাইল দেখার অনুমতি নেই।', 403 );
+	}
+	$docs = array_values( array_filter( (array) get_post_meta( $post_id, '_bmpc_docs', true ) ) );
+	if ( empty( $docs[ $i ]['path'] ) ) { wp_die( 'ফাইল পাওয়া যায়নি।', 404 ); }
+	$base = trailingslashit( wp_get_upload_dir()['basedir'] );
+	$path = realpath( $base . $docs[ $i ]['path'] );
+	if ( ! $path || 0 !== strpos( $path, realpath( $base ) ) || ! is_readable( $path ) ) { wp_die( 'ফাইল পাওয়া যায়নি।', 404 ); }
+	$type = wp_check_filetype( $path );
+	nocache_headers();
+	header( 'Content-Type: ' . ( $type['type'] ? $type['type'] : 'application/octet-stream' ) );
+	header( 'Content-Disposition: inline; filename="' . basename( $path ) . '"' );
+	header( 'Content-Length: ' . filesize( $path ) );
+	header( 'X-Robots-Tag: noindex' );
+	readfile( $path ); // phpcs:ignore
+	exit;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Approval → member number; keep title in sync; refresh directory  */
+/* ------------------------------------------------------------------ */
+add_action( 'acf/save_post', 'bmpc_member_saved', 20 );
+add_action( 'save_post_' . BMPC_MEMBER_TYPE, function ( $post_id ) {
+	if ( ! function_exists( 'acf' ) ) { bmpc_member_saved( $post_id ); }
+}, 20 );
+
+function bmpc_member_saved( $post_id ) {
+	if ( ! is_numeric( $post_id ) || BMPC_MEMBER_TYPE !== get_post_type( $post_id ) || wp_is_post_revision( $post_id ) ) { return; }
+	$status = bmpc_member_get( $post_id, 'status' );
+	if ( 'approved' === $status && ! bmpc_member_get( $post_id, 'member_no' ) ) {
+		$seq = (int) get_option( 'bmpc_member_seq', 0 ) + 1;
+		update_option( 'bmpc_member_seq', $seq, false );
+		bmpc_member_set( $post_id, 'member_no', 'BMPC-' . bmpc_bn_num( wp_date( 'Y' ) ) . '-' . bmpc_bn_num( str_pad( (string) $seq, 4, '0', STR_PAD_LEFT ) ) );
+	}
+	$name = bmpc_member_get( $post_id, 'name_bn' );
+	if ( $name && get_the_title( $post_id ) !== $name ) {
+		remove_action( 'acf/save_post', 'bmpc_member_saved', 20 );
+		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
+		add_action( 'acf/save_post', 'bmpc_member_saved', 20 );
+	}
+	// The member type is not public, so LiteSpeed Cache does not purge the directory page on its own.
+	$page = get_page_by_path( 'members' );
+	if ( $page ) { do_action( 'litespeed_purge_post', $page->ID ); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Admin list: columns and status filter                            */
+/* ------------------------------------------------------------------ */
+add_filter( 'manage_' . BMPC_MEMBER_TYPE . '_posts_columns', function ( $cols ) {
+	return array(
+		'cb'          => $cols['cb'],
+		'bmpc_photo'  => 'ছবি',
+		'title'       => 'নাম',
+		'bmpc_no'     => 'সদস্য নম্বর',
+		'bmpc_dist'   => 'জেলা',
+		'bmpc_parent' => 'বীর মুক্তিযোদ্ধা',
+		'bmpc_status' => 'অবস্থা',
+		'date'        => 'আবেদনের তারিখ',
+	);
+} );
+
+add_action( 'manage_' . BMPC_MEMBER_TYPE . '_posts_custom_column', function ( $col, $post_id ) {
+	switch ( $col ) {
+		case 'bmpc_photo':
+			echo get_the_post_thumbnail( $post_id, array( 48, 48 ), array( 'style' => 'width:48px;height:48px;object-fit:cover;border-radius:2px' ) ); // phpcs:ignore
+			break;
+		case 'bmpc_no':
+			echo esc_html( (string) bmpc_member_get( $post_id, 'member_no' ) );
+			break;
+		case 'bmpc_dist':
+			echo esc_html( (string) bmpc_member_get( $post_id, 'district' ) );
+			break;
+		case 'bmpc_parent':
+			$rel = (string) bmpc_member_get( $post_id, 'parent_relation' );
+			echo esc_html( trim( (string) bmpc_member_get( $post_id, 'parent_name' ) . ( $rel ? ' (' . str_replace( 'বীর মুক্তিযোদ্ধা ', '', $rel ) . ')' : '' ) ) );
+			break;
+		case 'bmpc_status':
+			$s      = (string) bmpc_member_get( $post_id, 'status' );
+			$labels = bmpc_member_statuses();
+			$colors = array( 'submitted' => '#8a6d00', 'review' => '#1f5f9c', 'approved' => '#0B5B3E', 'rejected' => '#a1161b' );
+			if ( isset( $labels[ $s ] ) ) {
+				echo '<span style="display:inline-block;padding:2px 8px;border-radius:2px;color:#fff;background:' . esc_attr( $colors[ $s ] ) . '">' . esc_html( $labels[ $s ] ) . '</span>';
+			}
+			break;
+	}
+}, 10, 2 );
+
+add_action( 'restrict_manage_posts', function ( $post_type ) {
+	if ( BMPC_MEMBER_TYPE !== $post_type ) { return; }
+	$cur = isset( $_GET['bmpc_status'] ) ? sanitize_key( $_GET['bmpc_status'] ) : '';
+	echo '<select name="bmpc_status"><option value="">সব অবস্থা</option>';
+	foreach ( bmpc_member_statuses() as $k => $label ) {
+		echo '<option value="' . esc_attr( $k ) . '"' . selected( $cur, $k, false ) . '>' . esc_html( $label ) . '</option>';
+	}
+	echo '</select>';
+} );
+
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( ! is_admin() || ! $q->is_main_query() || BMPC_MEMBER_TYPE !== $q->get( 'post_type' ) ) { return; }
+	$s = isset( $_GET['bmpc_status'] ) ? sanitize_key( $_GET['bmpc_status'] ) : '';
+	if ( $s && isset( bmpc_member_statuses()[ $s ] ) ) {
+		$q->set( 'meta_query', array( array( 'key' => 'status', 'value' => $s ) ) );
+	}
+} );
+
+/* ------------------------------------------------------------------ */
+/* 5. Public directory: [bmpc_members]                                 */
+/* ------------------------------------------------------------------ */
+add_shortcode( 'bmpc_members', 'bmpc_members_directory' );
+
+function bmpc_members_directory() {
+	$q    = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+	$dist = isset( $_GET['district'] ) ? sanitize_text_field( wp_unslash( $_GET['district'] ) ) : '';
+	$page = max( 1, isset( $_GET['pg'] ) ? absint( $_GET['pg'] ) : 1 );
+
+	$public = array(
+		'relation' => 'AND',
+		array( 'key' => 'status', 'value' => 'approved' ),
+		array( 'key' => 'show_in_directory', 'value' => '1' ),
+	);
+	// District list for the filter: only districts that have approved members.
+	global $wpdb;
+	$districts = $wpdb->get_col( $wpdb->prepare(
+		"SELECT DISTINCT d.meta_value FROM {$wpdb->postmeta} d
+		 JOIN {$wpdb->postmeta} s ON s.post_id = d.post_id AND s.meta_key = 'status' AND s.meta_value = 'approved'
+		 JOIN {$wpdb->postmeta} v ON v.post_id = d.post_id AND v.meta_key = 'show_in_directory' AND v.meta_value = '1'
+		 JOIN {$wpdb->posts} p ON p.ID = d.post_id AND p.post_type = %s AND p.post_status = 'publish'
+		 WHERE d.meta_key = 'district' AND d.meta_value <> '' ORDER BY d.meta_value",
+		BMPC_MEMBER_TYPE
+	) );
+
+	$meta = $public;
+	if ( $dist ) { $meta[] = array( 'key' => 'district', 'value' => $dist ); }
+	if ( $q ) {
+		$meta[] = array( 'relation' => 'OR',
+			array( 'key' => 'name_bn', 'value' => $q, 'compare' => 'LIKE' ),
+			array( 'key' => 'name_en', 'value' => $q, 'compare' => 'LIKE' ),
+			array( 'key' => 'parent_name', 'value' => $q, 'compare' => 'LIKE' ),
+			array( 'key' => 'district', 'value' => $q, 'compare' => 'LIKE' ),
+		);
+	}
+	$res = new WP_Query( array(
+		'post_type' => BMPC_MEMBER_TYPE, 'post_status' => 'publish', 'posts_per_page' => 24, 'paged' => $page,
+		'meta_query' => $meta, 'orderby' => 'date', 'order' => 'ASC', 'no_found_rows' => false,
+	) );
+
+	$self = get_permalink();
+	ob_start();
+	?>
+	<form class="mdir-search" method="get" action="<?php echo esc_url( $self ); ?>" role="search">
+		<label class="mdir-field"><span>নাম বা বীর মুক্তিযোদ্ধার নাম</span>
+			<input type="search" name="q" value="<?php echo esc_attr( $q ); ?>" placeholder="যেমন: রফিকুল"></label>
+		<label class="mdir-field"><span>জেলা</span>
+			<select name="district"><option value="">সব জেলা</option>
+			<?php foreach ( $districts as $d ) : ?><option<?php selected( $dist, $d ); ?>><?php echo esc_html( $d ); ?></option><?php endforeach; ?>
+			</select></label>
+		<button class="btn btn-green" type="submit">খুঁজুন</button>
+		<?php if ( $q || $dist ) : ?><a class="mdir-reset" href="<?php echo esc_url( $self ); ?>">সব সদস্য দেখুন</a><?php endif; ?>
+	</form>
+	<?php if ( $res->have_posts() ) : ?>
+		<p class="mdir-count"><?php echo esc_html( bmpc_bn_num( (string) $res->found_posts ) ); ?> জন সদস্য</p>
+		<ul class="mdir-grid">
+		<?php while ( $res->have_posts() ) : $res->the_post();
+			$id  = get_the_ID();
+			$rel = (string) bmpc_member_get( $id, 'parent_relation' );
+			$rel = $rel ? $rel : 'বীর মুক্তিযোদ্ধা পিতা/মাতা';
+			$pn  = (string) bmpc_member_get( $id, 'parent_name' );
+			$d   = (string) bmpc_member_get( $id, 'district' );
+			?>
+			<li class="mcard">
+				<div class="mcard-photo"><?php
+				if ( has_post_thumbnail() ) {
+					the_post_thumbnail( 'medium', array( 'alt' => get_the_title(), 'loading' => 'lazy', 'sizes' => '(max-width: 640px) 45vw, 220px' ) );
+				} else {
+					echo '<span aria-hidden="true">' . esc_html( mb_substr( get_the_title(), 0, 1 ) ) . '</span>';
+				}
+				?></div>
+				<div class="mcard-body">
+					<h2><?php the_title(); ?></h2>
+					<?php if ( $d ) : ?><p class="mcard-dist"><?php echo esc_html( $d ); ?></p><?php endif; ?>
+					<?php if ( $pn ) : ?><p class="mcard-parent"><span><?php echo esc_html( $rel ); ?></span><?php echo esc_html( $pn ); ?></p><?php endif; ?>
+				</div>
+			</li>
+		<?php endwhile; wp_reset_postdata(); ?>
+		</ul>
+		<?php
+		if ( $res->max_num_pages > 1 ) :
+			echo '<nav class="mdir-pages" aria-label="পাতা">';
+			for ( $i = 1; $i <= $res->max_num_pages; $i++ ) {
+				$url = add_query_arg( array_filter( array( 'q' => $q, 'district' => $dist, 'pg' => $i > 1 ? $i : null ) ), $self );
+				echo $i === $page
+					? '<span aria-current="page">' . esc_html( bmpc_bn_num( (string) $i ) ) . '</span>'
+					: '<a href="' . esc_url( $url ) . '">' . esc_html( bmpc_bn_num( (string) $i ) ) . '</a>';
+			}
+			echo '</nav>';
+		endif;
+	elseif ( $q || $dist ) : ?>
+		<div class="mdir-empty"><b>এই খোঁজে কোনো সদস্য পাওয়া যায়নি</b><p>অন্য নাম বা জেলা দিয়ে খুঁজে দেখুন।</p></div>
+	<?php else : ?>
+		<div class="mdir-empty"><b>সদস্য তালিকা শিগগিরই প্রকাশ হবে</b><p>যাচাই শেষে অনুমোদিত সদস্যদের নাম এখানে দেখা যাবে।</p>
+			<a class="btn btn-green" href="<?php echo esc_url( bmpc_page_url( 'join' ) ); ?>">সদস্য হোন</a></div>
+	<?php endif;
+	return ob_get_clean();
+}

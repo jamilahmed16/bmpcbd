@@ -4,12 +4,13 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'BMPC_VER', '1.1.6' );
+define( 'BMPC_VER', '1.1.7' );
 define( 'BMPC_DIR', get_stylesheet_directory() );
 define( 'BMPC_URI', get_stylesheet_directory_uri() );
 
 require_once BMPC_DIR . '/inc/menu-walker.php';
 require_once BMPC_DIR . '/inc/setup.php';
+require_once BMPC_DIR . '/inc/members.php';
 
 /** Site data (pages, posts, schema) produced by build_theme.py. */
 function bmpc_data() {

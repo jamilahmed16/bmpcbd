@@ -1,0 +1,44 @@
+/* ---- সদস্য তালিকা (/members/, page-members.php) ---- */
+.bmpc-page-members .mdir{padding-block:48px 88px}
+.bmpc-page-members .mdir-search{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:16px;align-items:end;
+  border:2px solid var(--ink);background:var(--field);padding:20px 22px;box-shadow:6px 6px 0 var(--green);margin-bottom:28px}
+.bmpc-page-members .mdir-field{display:grid;gap:7px;font:600 15px/1.3 var(--f-body);min-width:0}
+.bmpc-page-members .mdir-field input,.bmpc-page-members .mdir-field select{
+  font:400 16px/1.4 var(--f-body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:0;
+  padding:11px 14px;min-height:48px;width:100%;min-width:0}
+.bmpc-page-members .mdir-field select{appearance:none;-webkit-appearance:none;padding-right:40px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 20px) 52%,calc(100% - 15px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.bmpc-page-members .mdir-field input::placeholder{color:#6B625B;opacity:1}
+.bmpc-page-members .mdir-field input:focus,.bmpc-page-members .mdir-field select:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
+.bmpc-page-members .mdir-search .btn{min-height:48px}
+.bmpc-page-members .mdir-reset{grid-column:1/-1;font:600 15px/1 var(--f-body);color:var(--green);text-underline-offset:4px}
+.bmpc-page-members .mdir-count{font:600 15px/1.4 var(--f-body);color:var(--ink-soft);margin:0 0 16px}
+
+.bmpc-page-members .mdir-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px}
+.bmpc-page-members .mcard{border:2px solid var(--ink);background:var(--field);display:grid;grid-template-rows:auto 1fr;min-width:0;
+  transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.bmpc-page-members .mcard:hover{transform:translate(-3px,-3px);box-shadow:7px 7px 0 var(--green)}
+.bmpc-page-members .mcard-photo{aspect-ratio:4/5;background:var(--paper-2,#E4DCCB);border-bottom:2px solid var(--ink);display:grid;place-items:center;overflow:hidden}
+.bmpc-page-members .mcard-photo img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.bmpc-page-members .mcard-photo span{font:800 64px/1 var(--f-display);color:var(--green);opacity:.5}
+.bmpc-page-members .mcard-body{padding:14px 16px 16px;display:grid;gap:4px;align-content:start}
+.bmpc-page-members .mcard h2{font:800 20px/1.2 var(--f-display);font-stretch:86%;margin:0}
+.bmpc-page-members .mcard-dist{font:500 14.5px/1.4 var(--f-body);color:var(--ink-soft);margin:0}
+.bmpc-page-members .mcard-parent{font:500 15px/1.45 var(--f-body);margin:6px 0 0;padding-top:8px;border-top:1px solid var(--rule)}
+.bmpc-page-members .mcard-parent span{display:block;font-size:13px;color:var(--red);font-weight:600}
+
+.bmpc-page-members .mdir-empty{border:2px dashed var(--ink);padding:36px 28px;display:grid;gap:8px;justify-items:start;background:var(--field)}
+.bmpc-page-members .mdir-empty b{font:800 24px/1.2 var(--f-display);font-stretch:84%}
+.bmpc-page-members .mdir-empty p{margin:0 0 8px;color:var(--ink-soft)}
+.bmpc-page-members .mdir-pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
+.bmpc-page-members .mdir-pages a,.bmpc-page-members .mdir-pages span{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0 10px;border:2px solid var(--ink);text-decoration:none;font:700 16px/1 var(--f-display)}
+.bmpc-page-members .mdir-pages span{background:var(--ink);color:var(--paper)}
+.bmpc-page-members .mdir-pages a:hover{background:var(--green);border-color:var(--green);color:#fff}
+@media (max-width:760px){
+  .bmpc-page-members .mdir-search{grid-template-columns:1fr;padding:18px;box-shadow:4px 4px 0 var(--green)}
+  .bmpc-page-members .mdir-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .bmpc-page-members .mcard h2{font-size:17px}
+  .bmpc-page-members .mcard-body{padding:10px 12px 12px}
+}
+@media (prefers-reduced-motion:reduce){.bmpc-page-members .mcard{transition:none}.bmpc-page-members .mcard:hover{transform:none}}

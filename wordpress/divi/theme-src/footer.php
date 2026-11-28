@@ -11,7 +11,7 @@ $icons  = array(
 );
 $cols = array(
 	'সংগঠন'  => array( 'about' => 'আমাদের সম্পর্কে', 'manifesto' => 'ঘোষণাপত্র', 'constitution' => 'গঠনতন্ত্র', 'objectives' => 'লক্ষ্য ও উদ্দেশ্য' ),
-	'অংশ নিন' => array( 'join' => 'সদস্য হোন', 'chairman-message' => 'চেয়ারম্যানের বাণী', 'secretary-general-message' => 'মহাসচিবের বাণী', 'news' => 'সর্বশেষ সংবাদ' ),
+	'অংশ নিন' => array( 'join' => 'সদস্য হোন', 'members' => 'সদস্য তালিকা', 'chairman-message' => 'চেয়ারম্যানের বাণী', 'secretary-general-message' => 'মহাসচিবের বাণী', 'news' => 'সর্বশেষ সংবাদ' ),
 );
 ?>
 <?php if ( bmpc_wraps_main() ) { echo '</main>'; } ?>
