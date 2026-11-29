@@ -9,7 +9,8 @@
  * - uploaded ID documents stay in Fluent Forms' folder, which is closed to the web, and open for admins only;
  * - approving a member assigns the next member number (BMPC-২০২৬-০০০১);
  * - admin list columns and a status filter;
- * - the public directory shortcode [bmpc_members] (approved members only: name, photo, district, parent's name).
+ * - the public directory shortcode [bmpc_members] (approved members only: name, photo, district, parent's name),
+ *   with a letter bar (honorifics skipped), sorting, and division / district / পিতা-মাতা filters.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -64,6 +65,31 @@ function bmpc_form_value( $data, $key ) {
 	return sanitize_text_field( (string) $v );
 }
 
+/**
+ * Sort name and first letter for the directory: honorifics such as মোঃ / মোছাঃ / ডাঃ are skipped, so
+ * "মোঃ রফিকুল ইসলাম" sorts and files under র. Stored as hidden meta (_bmpc_name_sort, _bmpc_initial).
+ */
+function bmpc_name_index( $name ) {
+	$n = trim( preg_replace( '/\s+/u', ' ', (string) $name ) );
+	$titles = '(?:মোঃ|মোহাঃ|মো\.|মোছাঃ|মোসাঃ|মোসাম্মৎ|মোছাম্মৎ|মিসেস|মিস|ডাঃ|ডা\.|ইঞ্জিঃ|অ্যাডভোকেট|এডভোকেট|অধ্যাপক|প্রফেসর|Md\.?|Mst\.?|Mrs\.?|Dr\.?)';
+	$prev = null;
+	while ( $prev !== $n ) { $prev = $n; $n = trim( preg_replace( '/^' . $titles . '\s*/u', '', $n ) ); }
+	$sort = $n;
+	$first = mb_substr( $n, 0, 1 );
+	$next  = mb_substr( $n, 1, 1 );
+	if ( "\u{09BC}" === $next && in_array( $first, array( 'য', 'ড', 'ঢ' ), true ) ) {
+		$first = array( 'য' => 'য়', 'ড' => 'ড়', 'ঢ' => 'ঢ়' )[ $first ];
+	}
+	if ( preg_match( '/^[a-z]$/i', $first ) ) { $first = strtoupper( $first ); }
+	return array( $sort, $first );
+}
+
+function bmpc_member_index( $post_id ) {
+	list( $sort, $initial ) = bmpc_name_index( bmpc_member_get( $post_id, 'name_bn' ) );
+	update_post_meta( $post_id, '_bmpc_name_sort', $sort );
+	update_post_meta( $post_id, '_bmpc_initial', $initial );
+}
+
 /* ------------------------------------------------------------------ */
 /* 1. Join form submission → member profile                            */
 /* ------------------------------------------------------------------ */
@@ -96,6 +122,7 @@ function bmpc_member_from_submission( $entry_id, $data, $form ) {
 	bmpc_member_set( $post_id, 'show_in_directory', 1 );
 	bmpc_member_set( $post_id, 'entry_id', (int) $entry_id );
 	bmpc_member_set( $post_id, 'submitted_at', bmpc_bn_date() );
+	bmpc_member_index( $post_id );
 
 	// Photo: copy into the Media Library (public, for the directory). The original stays with the entry.
 	$photos = isset( $data['photo'] ) ? (array) $data['photo'] : array();
@@ -216,6 +243,7 @@ function bmpc_member_saved( $post_id ) {
 		update_option( 'bmpc_member_seq', $seq, false );
 		bmpc_member_set( $post_id, 'member_no', 'BMPC-' . bmpc_bn_num( wp_date( 'Y' ) ) . '-' . bmpc_bn_num( str_pad( (string) $seq, 4, '0', STR_PAD_LEFT ) ) );
 	}
+	bmpc_member_index( $post_id );
 	$name = bmpc_member_get( $post_id, 'name_bn' );
 	if ( $name && get_the_title( $post_id ) !== $name ) {
 		remove_action( 'acf/save_post', 'bmpc_member_saved', 20 );
@@ -293,56 +321,120 @@ add_action( 'pre_get_posts', function ( $q ) {
 add_shortcode( 'bmpc_members', 'bmpc_members_directory' );
 
 function bmpc_members_directory() {
-	$q    = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
-	$dist = isset( $_GET['district'] ) ? sanitize_text_field( wp_unslash( $_GET['district'] ) ) : '';
-	$page = max( 1, isset( $_GET['pg'] ) ? absint( $_GET['pg'] ) : 1 );
+	$get = function ( $key ) { return isset( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : ''; }; // phpcs:ignore -- public read-only filters
+	$q      = $get( 'q' );
+	$div    = $get( 'division' );
+	$dist   = $get( 'district' );
+	$parent = $get( 'parent' );   // পিতা | মাতা
+	$letter = $get( 'letter' );
+	$sort   = $get( 'sort' );
+	$page   = max( 1, absint( $get( 'pg' ) ) );
+	$sorts  = array( 'name' => 'নাম (অ–হ)', 'name_desc' => 'নাম (হ–অ)', 'district' => 'জেলা অনুযায়ী', 'new' => 'নতুন সদস্য আগে', 'old' => 'পুরনো সদস্য আগে' );
+	if ( ! isset( $sorts[ $sort ] ) ) { $sort = 'name'; }
+	if ( ! in_array( $parent, array( 'পিতা', 'মাতা' ), true ) ) { $parent = ''; }
 
-	$public = array(
+	// Values that exist among public members, for the filter menus and the letter bar.
+	global $wpdb;
+	$facet = function ( $key, $where_extra = '', $args = array() ) use ( $wpdb ) {
+		$sql = "SELECT DISTINCT f.meta_value FROM {$wpdb->postmeta} f
+			JOIN {$wpdb->postmeta} s ON s.post_id = f.post_id AND s.meta_key = 'status' AND s.meta_value = 'approved'
+			JOIN {$wpdb->postmeta} v ON v.post_id = f.post_id AND v.meta_key = 'show_in_directory' AND v.meta_value = '1'
+			JOIN {$wpdb->posts} p ON p.ID = f.post_id AND p.post_type = %s AND p.post_status = 'publish'
+			{$where_extra}
+			WHERE f.meta_key = %s AND f.meta_value <> '' ORDER BY f.meta_value";
+		return $wpdb->get_col( $wpdb->prepare( $sql, array_merge( array( BMPC_MEMBER_TYPE ), $args, array( $key ) ) ) ); // phpcs:ignore
+	};
+	$divisions = $facet( 'division' );
+	$districts = $div
+		? $facet( 'district', "JOIN {$wpdb->postmeta} dv ON dv.post_id = f.post_id AND dv.meta_key = 'division' AND dv.meta_value = %s", array( $div ) )
+		: $facet( 'district' );
+	$letters = $facet( '_bmpc_initial' );
+	$alpha   = preg_split( '//u', 'অআইঈউঊঋএঐওঔকখগঘঙচছজঝঞটঠডড়ঢঢ়ণতথদধনপফবভমযয়রলশষসহ', -1, PREG_SPLIT_NO_EMPTY );
+	usort( $letters, function ( $a, $b ) use ( $alpha ) {
+		$x = array_search( $a, $alpha, true ); $y = array_search( $b, $alpha, true );
+		$x = false === $x ? 1000 + ord( $a ) : $x; $y = false === $y ? 1000 + ord( $b ) : $y;
+		return $x <=> $y;
+	} );
+	if ( $dist && ! in_array( $dist, $districts, true ) ) { $dist = ''; } // district from another division
+
+	$meta = array(
 		'relation' => 'AND',
 		array( 'key' => 'status', 'value' => 'approved' ),
 		array( 'key' => 'show_in_directory', 'value' => '1' ),
+		'by_name' => array( 'key' => '_bmpc_name_sort', 'compare' => 'EXISTS' ),
 	);
-	// District list for the filter: only districts that have approved members.
-	global $wpdb;
-	$districts = $wpdb->get_col( $wpdb->prepare(
-		"SELECT DISTINCT d.meta_value FROM {$wpdb->postmeta} d
-		 JOIN {$wpdb->postmeta} s ON s.post_id = d.post_id AND s.meta_key = 'status' AND s.meta_value = 'approved'
-		 JOIN {$wpdb->postmeta} v ON v.post_id = d.post_id AND v.meta_key = 'show_in_directory' AND v.meta_value = '1'
-		 JOIN {$wpdb->posts} p ON p.ID = d.post_id AND p.post_type = %s AND p.post_status = 'publish'
-		 WHERE d.meta_key = 'district' AND d.meta_value <> '' ORDER BY d.meta_value",
-		BMPC_MEMBER_TYPE
-	) );
-
-	$meta = $public;
-	if ( $dist ) { $meta[] = array( 'key' => 'district', 'value' => $dist ); }
+	if ( $div )    { $meta[] = array( 'key' => 'division', 'value' => $div ); }
+	if ( $dist )   { $meta['by_district'] = array( 'key' => 'district', 'value' => $dist ); }
+	if ( $parent ) { $meta[] = array( 'key' => 'parent_relation', 'value' => $parent, 'compare' => 'LIKE' ); }
+	if ( $letter ) { $meta[] = array( 'key' => '_bmpc_initial', 'value' => $letter ); }
 	if ( $q ) {
 		$meta[] = array( 'relation' => 'OR',
 			array( 'key' => 'name_bn', 'value' => $q, 'compare' => 'LIKE' ),
 			array( 'key' => 'name_en', 'value' => $q, 'compare' => 'LIKE' ),
 			array( 'key' => 'parent_name', 'value' => $q, 'compare' => 'LIKE' ),
-			array( 'key' => 'district', 'value' => $q, 'compare' => 'LIKE' ),
 		);
 	}
+	if ( 'district' === $sort && ! $dist ) { $meta['by_district'] = array( 'key' => 'district', 'compare' => 'EXISTS' ); }
+	$orderby = array(
+		'name'      => array( 'by_name' => 'ASC' ),
+		'name_desc' => array( 'by_name' => 'DESC' ),
+		'district'  => array( 'by_district' => 'ASC', 'by_name' => 'ASC' ),
+		'new'       => array( 'date' => 'DESC' ),
+		'old'       => array( 'date' => 'ASC' ),
+	)[ $sort ];
 	$res = new WP_Query( array(
 		'post_type' => BMPC_MEMBER_TYPE, 'post_status' => 'publish', 'posts_per_page' => 24, 'paged' => $page,
-		'meta_query' => $meta, 'orderby' => 'date', 'order' => 'ASC', 'no_found_rows' => false,
+		'meta_query' => $meta, 'orderby' => $orderby,
 	) );
 
-	$self = get_permalink();
+	$self    = get_permalink();
+	$state   = array_filter( array( 'q' => $q, 'division' => $div, 'district' => $dist, 'parent' => $parent, 'letter' => $letter, 'sort' => 'name' === $sort ? '' : $sort ) );
+	$link    = function ( $changes ) use ( $state, $self ) { return add_query_arg( array_filter( array_merge( $state, $changes ) ), $self ); };
+	$active  = (bool) ( $q || $div || $dist || $parent || $letter );
 	ob_start();
 	?>
 	<form class="mdir-search" method="get" action="<?php echo esc_url( $self ); ?>" role="search">
-		<label class="mdir-field"><span>নাম বা বীর মুক্তিযোদ্ধার নাম</span>
+		<label class="mdir-field mdir-q"><span>নাম বা বীর মুক্তিযোদ্ধার নাম</span>
 			<input type="search" name="q" value="<?php echo esc_attr( $q ); ?>" placeholder="যেমন: রফিকুল"></label>
+		<label class="mdir-field"><span>বিভাগ</span>
+			<select name="division" onchange="this.form.district.value='';this.form.submit()"><option value="">সব বিভাগ</option>
+			<?php foreach ( $divisions as $d ) : ?><option<?php selected( $div, $d ); ?>><?php echo esc_html( $d ); ?></option><?php endforeach; ?>
+			</select></label>
 		<label class="mdir-field"><span>জেলা</span>
 			<select name="district"><option value="">সব জেলা</option>
 			<?php foreach ( $districts as $d ) : ?><option<?php selected( $dist, $d ); ?>><?php echo esc_html( $d ); ?></option><?php endforeach; ?>
 			</select></label>
+		<label class="mdir-field"><span>বীর মুক্তিযোদ্ধা</span>
+			<select name="parent"><option value="">পিতা ও মাতা</option>
+			<option value="পিতা"<?php selected( $parent, 'পিতা' ); ?>>পিতা</option><option value="মাতা"<?php selected( $parent, 'মাতা' ); ?>>মাতা</option>
+			</select></label>
+		<?php if ( $letter ) : ?><input type="hidden" name="letter" value="<?php echo esc_attr( $letter ); ?>"><?php endif; ?>
+		<?php if ( 'name' !== $sort ) : ?><input type="hidden" name="sort" value="<?php echo esc_attr( $sort ); ?>"><?php endif; ?>
 		<button class="btn btn-green" type="submit">খুঁজুন</button>
-		<?php if ( $q || $dist ) : ?><a class="mdir-reset" href="<?php echo esc_url( $self ); ?>">সব সদস্য দেখুন</a><?php endif; ?>
 	</form>
+
+	<?php if ( $letters ) : ?>
+	<nav class="mdir-letters" aria-label="নামের প্রথম অক্ষর">
+		<a href="<?php echo esc_url( $link( array( 'letter' => '', 'pg' => '' ) ) ); ?>"<?php echo $letter ? '' : ' aria-current="true"'; ?>>সব</a>
+		<?php foreach ( $letters as $l ) : ?>
+			<a href="<?php echo esc_url( $link( array( 'letter' => $l, 'pg' => '' ) ) ); ?>"<?php echo $letter === $l ? ' aria-current="true"' : ''; ?>><?php echo esc_html( $l ); ?></a>
+		<?php endforeach; ?>
+	</nav>
+	<?php endif; ?>
+
+	<div class="mdir-bar">
+		<p class="mdir-count" role="status"><?php echo esc_html( bmpc_bn_num( (string) $res->found_posts ) ); ?> জন সদস্য<?php if ( $active ) : ?> · <a href="<?php echo esc_url( $self ); ?>">সব ফিল্টার মুছুন</a><?php endif; ?></p>
+		<form class="mdir-sort" method="get" action="<?php echo esc_url( $self ); ?>">
+			<?php foreach ( array_diff_key( $state, array( 'sort' => 1 ) ) as $k => $v ) : ?><input type="hidden" name="<?php echo esc_attr( $k ); ?>" value="<?php echo esc_attr( $v ); ?>"><?php endforeach; ?>
+			<label><span>সাজান</span>
+				<select name="sort" onchange="this.form.submit()">
+				<?php foreach ( $sorts as $k => $label ) : ?><option value="<?php echo esc_attr( $k ); ?>"<?php selected( $sort, $k ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?>
+				</select></label>
+			<noscript><button class="btn btn-line" type="submit">সাজান</button></noscript>
+		</form>
+	</div>
+
 	<?php if ( $res->have_posts() ) : ?>
-		<p class="mdir-count"><?php echo esc_html( bmpc_bn_num( (string) $res->found_posts ) ); ?> জন সদস্য</p>
 		<ul class="mdir-grid">
 		<?php while ( $res->have_posts() ) : $res->the_post();
 			$id  = get_the_ID();
@@ -350,13 +442,14 @@ function bmpc_members_directory() {
 			$rel = $rel ? $rel : 'বীর মুক্তিযোদ্ধা পিতা/মাতা';
 			$pn  = (string) bmpc_member_get( $id, 'parent_name' );
 			$d   = (string) bmpc_member_get( $id, 'district' );
+			$ini = (string) get_post_meta( $id, '_bmpc_initial', true );
 			?>
 			<li class="mcard">
 				<div class="mcard-photo"><?php
 				if ( has_post_thumbnail() ) {
 					the_post_thumbnail( 'medium', array( 'alt' => get_the_title(), 'loading' => 'lazy', 'sizes' => '(max-width: 640px) 45vw, 220px' ) );
 				} else {
-					echo '<span aria-hidden="true">' . esc_html( mb_substr( get_the_title(), 0, 1 ) ) . '</span>';
+					echo '<span aria-hidden="true">' . esc_html( $ini ? $ini : mb_substr( get_the_title(), 0, 1 ) ) . '</span>';
 				}
 				?></div>
 				<div class="mcard-body">
@@ -367,19 +460,20 @@ function bmpc_members_directory() {
 			</li>
 		<?php endwhile; wp_reset_postdata(); ?>
 		</ul>
-		<?php
-		if ( $res->max_num_pages > 1 ) :
-			echo '<nav class="mdir-pages" aria-label="পাতা">';
-			for ( $i = 1; $i <= $res->max_num_pages; $i++ ) {
-				$url = add_query_arg( array_filter( array( 'q' => $q, 'district' => $dist, 'pg' => $i > 1 ? $i : null ) ), $self );
-				echo $i === $page
-					? '<span aria-current="page">' . esc_html( bmpc_bn_num( (string) $i ) ) . '</span>'
-					: '<a href="' . esc_url( $url ) . '">' . esc_html( bmpc_bn_num( (string) $i ) ) . '</a>';
-			}
-			echo '</nav>';
-		endif;
-	elseif ( $q || $dist ) : ?>
-		<div class="mdir-empty"><b>এই খোঁজে কোনো সদস্য পাওয়া যায়নি</b><p>অন্য নাম বা জেলা দিয়ে খুঁজে দেখুন।</p></div>
+		<?php if ( $res->max_num_pages > 1 ) : ?>
+			<nav class="mdir-pages" aria-label="পাতা">
+			<?php for ( $i = 1; $i <= $res->max_num_pages; $i++ ) :
+				if ( $i === $page ) : ?>
+					<span aria-current="page"><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></span>
+				<?php else : ?>
+					<a href="<?php echo esc_url( $link( array( 'pg' => $i > 1 ? $i : '' ) ) ); ?>"><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></a>
+				<?php endif;
+			endfor; ?>
+			</nav>
+		<?php endif; ?>
+	<?php elseif ( $active ) : ?>
+		<div class="mdir-empty"><b>এই খোঁজে কোনো সদস্য পাওয়া যায়নি</b><p>অন্য নাম, অক্ষর বা জেলা দিয়ে খুঁজে দেখুন।</p>
+			<a class="btn btn-line" href="<?php echo esc_url( $self ); ?>">সব সদস্য দেখুন</a></div>
 	<?php else : ?>
 		<div class="mdir-empty"><b>সদস্য তালিকা শিগগিরই প্রকাশ হবে</b><p>যাচাই শেষে অনুমোদিত সদস্যদের নাম এখানে দেখা যাবে।</p>
 			<a class="btn btn-green" href="<?php echo esc_url( bmpc_page_url( 'join' ) ); ?>">সদস্য হোন</a></div>
