@@ -4,7 +4,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'BMPC_VER', '1.1.8' );
+define( 'BMPC_VER', '1.1.9' );
 define( 'BMPC_DIR', get_stylesheet_directory() );
 define( 'BMPC_URI', get_stylesheet_directory_uri() );
 
@@ -50,6 +50,19 @@ add_action( 'init', function () {
 function bmpc_wraps_main() {
 	return ! is_home() && ! is_singular( 'post' );
 }
+
+/**
+ * Lighter on shared hosting (HostSeba flagged CPU bursts):
+ * - XML-RPC is not used by this site; switch it off so bot hits end early.
+ * - Heartbeat: none for visitors, once a minute for logged-in editors (WordPress default is every 15–60 s).
+ */
+add_filter( 'xmlrpc_enabled', '__return_false' );
+add_filter( 'xmlrpc_methods', '__return_empty_array' );
+add_filter( 'wp_headers', function ( $headers ) { unset( $headers['X-Pingback'] ); return $headers; } );
+add_action( 'init', function () {
+	if ( ! is_admin() && ! is_user_logged_in() ) { wp_deregister_script( 'heartbeat' ); } // Divi's visual builder still gets it
+}, 1 );
+add_filter( 'heartbeat_settings', function ( $settings ) { $settings['interval'] = 60; return $settings; } );
 
 /** Body classes used to scope each page's styles. */
 add_filter( 'body_class', function ( $classes ) {
