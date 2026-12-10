@@ -95,7 +95,8 @@ function bmpc_member_index( $post_id ) {
 /* ------------------------------------------------------------------ */
 add_action( 'fluentform/submission_inserted', 'bmpc_member_from_submission', 20, 3 );
 
-function bmpc_member_from_submission( $entry_id, $data, $form ) {
+/** $submitted: entry time as a MySQL datetime (site time) when importing older entries; empty for new submissions. */
+function bmpc_member_from_submission( $entry_id, $data, $form, $submitted = '' ) {
 	if ( ! bmpc_is_join_form( $form ) || ! post_type_exists( BMPC_MEMBER_TYPE ) ) { return; }
 
 	$name = bmpc_form_value( $data, 'name_bn' );
@@ -103,6 +104,7 @@ function bmpc_member_from_submission( $entry_id, $data, $form ) {
 		'post_type'   => BMPC_MEMBER_TYPE,
 		'post_status' => 'publish', // the type is admin-only; "status" below decides what is public
 		'post_title'  => $name ? $name : 'নাম ছাড়া আবেদন',
+		'post_date'   => $submitted ? $submitted : current_time( 'mysql' ),
 	), true );
 	if ( is_wp_error( $post_id ) || ! $post_id ) { return; }
 
@@ -121,7 +123,7 @@ function bmpc_member_from_submission( $entry_id, $data, $form ) {
 	bmpc_member_set( $post_id, 'status', 'submitted' );
 	bmpc_member_set( $post_id, 'show_in_directory', 1 );
 	bmpc_member_set( $post_id, 'entry_id', (int) $entry_id );
-	bmpc_member_set( $post_id, 'submitted_at', bmpc_bn_date() );
+	bmpc_member_set( $post_id, 'submitted_at', bmpc_bn_date( $submitted ? strtotime( get_gmt_from_date( $submitted ) . ' UTC' ) : null ) );
 	bmpc_member_index( $post_id );
 
 	// Photo: copy into the Media Library (public, for the directory). The original stays with the entry.
@@ -159,6 +161,58 @@ function bmpc_member_from_submission( $entry_id, $data, $form ) {
 		}
 	}
 	update_post_meta( $post_id, '_bmpc_docs', $docs );
+}
+
+/* ------------------------------------------------------------------ */
+/* 1b. One-time import: applications sent before profiles existed       */
+/* ------------------------------------------------------------------ */
+add_action( 'admin_menu', function () {
+	add_submenu_page( 'edit.php?post_type=' . BMPC_MEMBER_TYPE, 'আগের আবেদন যোগ করুন', 'আগের আবেদন যোগ করুন', 'manage_options', 'bmpc-import', 'bmpc_member_import_page' );
+} );
+
+/** The join form row and the IDs of its entries that have no profile yet (oldest first). */
+function bmpc_member_unlinked_entries() {
+	global $wpdb;
+	$forms = $wpdb->prefix . 'fluentform_forms';
+	$subs  = $wpdb->prefix . 'fluentform_submissions';
+	if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $subs ) ) ) { return array( null, array() ); }
+	$form = $wpdb->get_row( $wpdb->prepare( "SELECT id, title FROM {$forms} WHERE title LIKE %s ORDER BY id DESC LIMIT 1", $wpdb->esc_like( 'সদস্য আবেদন ফর্ম' ) . '%' ) );
+	if ( ! $form ) { return array( null, array() ); }
+	$linked = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
+		"SELECT pm.meta_value FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+		 WHERE pm.meta_key = 'entry_id' AND p.post_type = %s AND p.post_status <> 'auto-draft'", BMPC_MEMBER_TYPE ) ) );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created_at FROM {$subs} WHERE form_id = %d AND status <> 'trashed' ORDER BY id ASC", $form->id ) );
+	$todo = array();
+	foreach ( (array) $rows as $r ) { if ( ! in_array( (int) $r->id, $linked, true ) ) { $todo[] = $r; } }
+	return array( $form, $todo );
+}
+
+function bmpc_member_import_page() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	global $wpdb;
+	echo '<div class="wrap"><h1>আগের আবেদন যোগ করুন</h1>';
+	echo '<p>সদস্য প্রোফাইল চালু হওয়ার আগে যে আবেদনগুলো জমা পড়েছিল, সেগুলোর প্রোফাইল এখান থেকে তৈরি করুন। নতুন আবেদনের প্রোফাইল নিজে থেকেই তৈরি হয়।</p>';
+	if ( isset( $_POST['bmpc_import'] ) && check_admin_referer( 'bmpc_import' ) ) {
+		list( $form, $todo ) = bmpc_member_unlinked_entries();
+		$done = 0;
+		foreach ( $todo as $row ) {
+			$response = $wpdb->get_var( $wpdb->prepare( "SELECT response FROM {$wpdb->prefix}fluentform_submissions WHERE id = %d", $row->id ) );
+			$data = json_decode( (string) $response, true );
+			if ( ! is_array( $data ) ) { continue; }
+			bmpc_member_from_submission( (int) $row->id, $data, $form, $row->created_at );
+			$done++;
+		}
+		echo '<div class="notice notice-success"><p>' . esc_html( bmpc_bn_num( (string) $done ) ) . 'টি প্রোফাইল তৈরি হয়েছে। এখন <a href="' . esc_url( admin_url( 'edit.php?post_type=' . BMPC_MEMBER_TYPE ) ) . '">সব সদস্য</a> থেকে যাচাই করে অনুমোদন দিন।</p></div>';
+	}
+	list( $form, $todo ) = bmpc_member_unlinked_entries();
+	if ( ! $form ) { echo '<p>সদস্য আবেদন ফর্মটি পাওয়া যায়নি।</p></div>'; return; }
+	if ( ! $todo ) { echo '<p><strong>সব আবেদনের প্রোফাইল তৈরি হয়ে গেছে।</strong> যোগ করার মতো কিছু নেই।</p></div>'; return; }
+	echo '<p>প্রোফাইল ছাড়া আবেদন: <strong>' . esc_html( bmpc_bn_num( (string) count( $todo ) ) ) . 'টি</strong> (এন্ট্রি নম্বর ' . esc_html( implode( ', ', wp_list_pluck( $todo, 'id' ) ) ) . ')।</p>';
+	echo '<form method="post">';
+	wp_nonce_field( 'bmpc_import' );
+	echo '<p><button class="button button-primary" name="bmpc_import" value="1">এগুলোর প্রোফাইল তৈরি করুন</button></p>';
+	echo '<p class="description">প্রতিটি প্রোফাইল "আবেদন জমা" অবস্থায় তৈরি হবে, তাই অনুমোদন না দেওয়া পর্যন্ত সদস্য তালিকায় দেখা যাবে না। আবার চাপলেও একই আবেদন দুবার যোগ হবে না।</p>';
+	echo '</form></div>';
 }
 
 /* ------------------------------------------------------------------ */
