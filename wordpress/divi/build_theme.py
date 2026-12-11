@@ -148,6 +148,7 @@ ALTS = {"logo.png": seo.ORG_NAME + " লোগো", "logo-full.jpg": seo.ORG_NAM
         "news-press-club-poster.jpg": "মানববন্ধন ও প্রতিবাদ সমাবেশের পোস্টার", "news-independence-day-2026.jpg": "মহান স্বাধীনতা দিবসে জাতীয় স্মৃতিসৌধে পুষ্পস্তবক হাতে বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের সদস্যরা",
         "news-independence-day-2026-2.jpg": "স্বাধীনতা দিবসের ব্যানার ও পুষ্পস্তবক হাতে কাউন্সিলের সদস্য ও শিশুরা", "news-independence-day-2026-3.jpg": "পুষ্পস্তবক অর্পণ করছেন কাউন্সিলের সদস্যরা",
         "news-eid-reunion-2026.jpg": "BMPC অফিসে ঈদ পুনর্মিলনী ও পরিচিতি সভায় কাউন্সিলের সদস্য ও শুভাকাঙ্ক্ষীরা", "news-eid-reunion-2026-2.jpg": "সভায় আলোচনায় অংশ নিচ্ছেন কাউন্সিলের সদস্য ও শুভাকাঙ্ক্ষীরা",
+        "news-ronangoner-sakkhi.jpg": "“রণাঙ্গনের সাক্ষী” পর্বের ভিডিও সাক্ষাৎকারে বীর মুক্তিযোদ্ধা মোঃ আব্দুর রাজ্জাক", "news-ronangoner-sakkhi-2.jpg": "বীর মুক্তিযোদ্ধা মোঃ আব্দুর রাজ্জাকের সঙ্গে কাউন্সিলের নেতৃবৃন্দ", "news-ronangoner-sakkhi-3.jpg": "সাক্ষাৎকার রেকর্ডিংয়ের সময় উপস্থিত কাউন্সিলের নেতৃবৃন্দ",
         "og-default.jpg": seo.ORG_NAME}
 images = [{"file": f, "alt": ALTS.get(f, "")} for f in sorted(os.listdir(os.path.join(DESIGN, "img"))) if not f.startswith("icon-")]
 people = [seo.PEOPLE["chairman.html"], seo.PEOPLE["secretary.html"]]
