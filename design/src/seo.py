@@ -1,5 +1,5 @@
 """SEO meta + schema.org JSON-LD for every page. PROD = the live WordPress site, PREVIEW = GitHub Pages."""
-import json, html as H
+import json, re, html as H
 PROD = "https://bmpc.bd/"
 PREVIEW = "https://jamilahmed16.github.io/bmpcbd/"
 ORG_NAME = "বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল"
@@ -55,7 +55,8 @@ WEBSITE = {"@type": "WebSite", "@id": SITE_ID, "url": PROD, "name": ORG_NAME, "i
 
 def news_entry(item):
     """Register a news post page so it gets SEO + NewsArticle schema."""
-    desc = item["body"][0][:150].rstrip("… ") + "…"
+    first = re.sub(r"<[^>]+>", "", item["body"][0])
+    desc = item.get("summary") or (first[:150].rstrip("… ") + "…")
     PAGES[item["slug"]] = ("news/" + item["stem"] + "/", item["title"] + SUFFIX, desc, "WebPage", "img/" + item["image_file"], item["title"])
     PARENT[item["slug"]] = "news.html"
     return item
