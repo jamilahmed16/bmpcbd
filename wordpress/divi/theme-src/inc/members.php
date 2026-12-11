@@ -9,7 +9,7 @@
  * - uploaded ID documents stay in Fluent Forms' folder, which is closed to the web, and open for admins only;
  * - approving a member assigns the next member number (BMPC-২০২৬-০০০১);
  * - admin list columns and a status filter;
- * - the public directory shortcode [bmpc_members] (approved members only: name, photo, district, parent's name),
+ * - the public directory shortcode [bmpc_members]: a text list, 50 per page (approved members only: name, parent's name, district),
  *   with a letter bar (honorifics skipped), sorting, and division / district / পিতা-মাতা filters;
  * - a public profile page per approved member at /members/<id>/ (same details plus member number).
  */
@@ -473,7 +473,7 @@ function bmpc_members_directory() {
 		'old'       => array( 'date' => 'ASC' ),
 	)[ $sort ];
 	$res = new WP_Query( array(
-		'post_type' => BMPC_MEMBER_TYPE, 'post_status' => 'publish', 'posts_per_page' => 24, 'paged' => $page,
+		'post_type' => BMPC_MEMBER_TYPE, 'post_status' => 'publish', 'posts_per_page' => 50, 'paged' => $page,
 		'meta_query' => $meta, 'orderby' => $orderby,
 	) );
 
@@ -525,40 +525,38 @@ function bmpc_members_directory() {
 	</div>
 
 	<?php if ( $res->have_posts() ) : ?>
-		<ul class="mdir-grid">
+		<ol class="mlist">
+			<li class="mlist-head" aria-hidden="true"><span>নাম</span><span>বীর মুক্তিযোদ্ধা পিতা/মাতা</span><span>জেলা</span></li>
 		<?php while ( $res->have_posts() ) : $res->the_post();
 			$id  = get_the_ID();
-			$rel = (string) bmpc_member_get( $id, 'parent_relation' );
-			$rel = bmpc_parent_label( $rel );
+			$rel = bmpc_parent_label( (string) bmpc_member_get( $id, 'parent_relation' ) );
 			$pn  = (string) bmpc_member_get( $id, 'parent_name' );
 			$d   = (string) bmpc_member_get( $id, 'district' );
-			$ini = (string) get_post_meta( $id, '_bmpc_initial', true );
 			?>
-			<li class="mcard">
-				<div class="mcard-photo"><?php
-				if ( has_post_thumbnail() ) {
-					the_post_thumbnail( 'large', array( 'alt' => get_the_title(), 'loading' => 'lazy', 'sizes' => '(max-width: 760px) 46vw, 260px' ) ); // srcset lets the browser pick the right size
-				} else {
-					echo '<span aria-hidden="true">' . esc_html( $ini ? $ini : mb_substr( get_the_title(), 0, 1 ) ) . '</span>';
-				}
-				?></div>
-				<div class="mcard-body">
-					<h2><a href="<?php echo esc_url( bmpc_member_url( $id ) ); ?>"><?php the_title(); ?></a></h2>
-					<?php if ( $d ) : ?><p class="mcard-dist"><?php echo esc_html( $d ); ?></p><?php endif; ?>
-					<?php if ( $pn ) : ?><p class="mcard-parent"><span><?php echo esc_html( $rel ); ?></span><?php echo esc_html( $pn ); ?></p><?php endif; ?>
-				</div>
+			<li class="mrow">
+				<a class="mrow-name" href="<?php echo esc_url( bmpc_member_url( $id ) ); ?>"><?php the_title(); ?></a>
+				<span class="mrow-parent"><?php if ( $pn ) : ?><small class="lbl"><?php echo esc_html( $rel ); ?></small><?php echo esc_html( $pn ); ?><?php $rw = false !== mb_strpos( $rel, 'মাতা' ) && false === mb_strpos( $rel, 'পিতা' ) ? 'মাতা' : ( false !== mb_strpos( $rel, 'পিতা' ) && false === mb_strpos( $rel, 'মাতা' ) ? 'পিতা' : '' ); if ( $rw ) : ?> <small class="rw">(<?php echo esc_html( $rw ); ?>)</small><?php endif; endif; ?></span>
+				<span class="mrow-dist"><?php echo esc_html( $d ); ?></span>
 			</li>
 		<?php endwhile; wp_reset_postdata(); ?>
-		</ul>
-		<?php if ( $res->max_num_pages > 1 ) : ?>
+		</ol>
+		<?php
+		$pages = (int) $res->max_num_pages;
+		if ( $pages > 1 ) :
+			// Windowed: ‹ ১ … ৪ ৫ ৬ … ৮০ ›, so thousands of members still give a short bar.
+			$show = array_unique( array_filter( array( 1, $page - 2, $page - 1, $page, $page + 1, $page + 2, $pages ), function ( $n ) use ( $pages ) { return $n >= 1 && $n <= $pages; } ) );
+			sort( $show );
+			$pg_url = function ( $n ) use ( $link ) { return $link( array( 'pg' => $n > 1 ? $n : '' ) ); };
+			?>
 			<nav class="mdir-pages" aria-label="পাতা">
-			<?php for ( $i = 1; $i <= $res->max_num_pages; $i++ ) :
-				if ( $i === $page ) : ?>
-					<span aria-current="page"><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></span>
-				<?php else : ?>
-					<a href="<?php echo esc_url( $link( array( 'pg' => $i > 1 ? $i : '' ) ) ); ?>"><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></a>
-				<?php endif;
-			endfor; ?>
+				<?php if ( $page > 1 ) : ?><a href="<?php echo esc_url( $pg_url( $page - 1 ) ); ?>" rel="prev" aria-label="আগের পাতা">‹<span> আগের</span></a><?php endif; ?>
+				<?php $prev = 0; foreach ( $show as $i ) :
+					if ( $i - $prev > 1 ) : ?><span class="gap" aria-hidden="true">…</span><?php endif;
+					if ( $i === $page ) : ?><span aria-current="page"><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></span>
+					<?php else : ?><a href="<?php echo esc_url( $pg_url( $i ) ); ?>"<?php echo 2 === abs( $i - $page ) && 1 !== $i && $pages !== $i ? ' class="far"' : ''; ?>><?php echo esc_html( bmpc_bn_num( (string) $i ) ); ?></a><?php endif;
+					$prev = $i;
+				endforeach; ?>
+				<?php if ( $page < $pages ) : ?><a href="<?php echo esc_url( $pg_url( $page + 1 ) ); ?>" rel="next" aria-label="পরের পাতা"><span>পরের </span>›</a><?php endif; ?>
 			</nav>
 		<?php endif; ?>
 	<?php elseif ( $active ) : ?>
