@@ -90,6 +90,39 @@ function bmpc_member_index( $post_id ) {
 	update_post_meta( $post_id, '_bmpc_initial', $initial );
 }
 
+/**
+ * Trim solid black or white bands from the top and bottom of a photo (phone screenshots of photos often have them),
+ * so the directory card shows the face. Cuts only when both ends have a band taller than 4% of the image. Needs GD.
+ */
+function bmpc_trim_photo_bars( $att ) {
+	$file = get_attached_file( $att );
+	if ( ! $file || ! function_exists( 'imagecreatefromstring' ) ) { return; }
+	$img = @imagecreatefromstring( (string) @file_get_contents( $file ) ); // phpcs:ignore
+	if ( ! $img ) { return; }
+	$w = imagesx( $img ); $h = imagesy( $img );
+	$flat = function ( $y ) use ( $img, $w ) {
+		$dark = 0; $light = 0; $n = 0;
+		for ( $x = 0; $x < $w; $x += max( 1, intdiv( $w, 60 ) ) ) {
+			$c = imagecolorat( $img, $x, $y ); $r = ( $c >> 16 ) & 255; $g = ( $c >> 8 ) & 255; $b = $c & 255;
+			$max = max( $r, $g, $b ); $min = min( $r, $g, $b );
+			if ( $max < 30 ) { $dark++; } elseif ( $min > 235 ) { $light++; }
+			$n++;
+		}
+		return $n && ( $dark / $n > 0.92 || $light / $n > 0.92 );
+	};
+	$top = 0; while ( $top < $h / 2 && $flat( $top ) ) { $top++; }
+	$bot = 0; while ( $bot < $h / 2 && $flat( $h - 1 - $bot ) ) { $bot++; }
+	imagedestroy( $img );
+	// Screenshot letterboxing has bands at both ends; a dark or white backdrop above a head does not, so leave those alone.
+	if ( $top < $h * 0.04 || $bot < $h * 0.04 ) { return; }
+	$ed = wp_get_image_editor( $file );
+	if ( is_wp_error( $ed ) || is_wp_error( $ed->crop( 0, $top, $w, $h - $top - $bot ) ) ) { return; }
+	$saved = $ed->save( preg_replace( '/(\.[a-z]+)$/i', '-trim$1', $file ) );
+	if ( is_wp_error( $saved ) ) { return; }
+	update_attached_file( $att, $saved['path'] );
+	wp_update_attachment_metadata( $att, wp_generate_attachment_metadata( $att, $saved['path'] ) );
+}
+
 /* ------------------------------------------------------------------ */
 /* 1. Join form submission → member profile                            */
 /* ------------------------------------------------------------------ */
@@ -143,6 +176,7 @@ function bmpc_member_from_submission( $entry_id, $data, $form, $submitted = '' )
 					wp_delete_file( $tmp );
 				} else {
 					update_post_meta( $att, '_wp_attachment_image_alt', $name );
+					bmpc_trim_photo_bars( $att );
 					set_post_thumbnail( $post_id, $att );
 					bmpc_member_set( $post_id, 'photo', $att );
 				}
@@ -501,7 +535,7 @@ function bmpc_members_directory() {
 			<li class="mcard">
 				<div class="mcard-photo"><?php
 				if ( has_post_thumbnail() ) {
-					the_post_thumbnail( 'medium', array( 'alt' => get_the_title(), 'loading' => 'lazy', 'sizes' => '(max-width: 640px) 45vw, 220px' ) );
+					the_post_thumbnail( 'large', array( 'alt' => get_the_title(), 'loading' => 'lazy', 'sizes' => '(max-width: 760px) 46vw, 260px' ) ); // srcset lets the browser pick the right size
 				} else {
 					echo '<span aria-hidden="true">' . esc_html( $ini ? $ini : mb_substr( get_the_title(), 0, 1 ) ) . '</span>';
 				}
