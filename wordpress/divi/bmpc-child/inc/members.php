@@ -10,7 +10,8 @@
  * - approving a member assigns the next member number (BMPC-২০২৬-০০০১);
  * - admin list columns and a status filter;
  * - the public directory shortcode [bmpc_members] (approved members only: name, photo, district, parent's name),
- *   with a letter bar (honorifics skipped), sorting, and division / district / পিতা-মাতা filters.
+ *   with a letter bar (honorifics skipped), sorting, and division / district / পিতা-মাতা filters;
+ * - a public profile page per approved member at /members/<id>/ (same details plus member number).
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -341,6 +342,7 @@ function bmpc_member_saved( $post_id ) {
 	// The member type is not public, so LiteSpeed Cache does not purge the directory page on its own.
 	$page = get_page_by_path( 'members' );
 	if ( $page ) { do_action( 'litespeed_purge_post', $page->ID ); }
+	do_action( 'litespeed_purge_url', bmpc_member_url( $post_id ) );
 }
 
 /* ------------------------------------------------------------------ */
@@ -541,7 +543,7 @@ function bmpc_members_directory() {
 				}
 				?></div>
 				<div class="mcard-body">
-					<h2><?php the_title(); ?></h2>
+					<h2><a href="<?php echo esc_url( bmpc_member_url( $id ) ); ?>"><?php the_title(); ?></a></h2>
 					<?php if ( $d ) : ?><p class="mcard-dist"><?php echo esc_html( $d ); ?></p><?php endif; ?>
 					<?php if ( $pn ) : ?><p class="mcard-parent"><span><?php echo esc_html( $rel ); ?></span><?php echo esc_html( $pn ); ?></p><?php endif; ?>
 				</div>
@@ -566,5 +568,100 @@ function bmpc_members_directory() {
 		<div class="mdir-empty"><b>সদস্য তালিকা শিগগিরই প্রকাশ হবে</b><p>যাচাই শেষে অনুমোদিত সদস্যদের নাম এখানে দেখা যাবে।</p>
 			<a class="btn btn-green" href="<?php echo esc_url( bmpc_page_url( 'join' ) ); ?>">সদস্য হোন</a></div>
 	<?php endif;
+	return ob_get_clean();
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Public profile page: /members/<id>/                              */
+/*    Same public details as the card (name, photo, district, parent), */
+/*    plus member number. Only approved members shown in the list.     */
+/* ------------------------------------------------------------------ */
+add_action( 'init', function () {
+	add_rewrite_rule( '^members/([0-9]+)/?$', 'index.php?pagename=members&bmpc_member=$matches[1]', 'top' );
+	if ( get_option( 'bmpc_rewrite_ver' ) !== BMPC_VER ) { // new theme version: refresh the rules once
+		flush_rewrite_rules( false );
+		update_option( 'bmpc_rewrite_ver', BMPC_VER, false );
+	}
+} );
+add_filter( 'query_vars', function ( $vars ) { $vars[] = 'bmpc_member'; return $vars; } );
+
+/** Is this post a member whose profile may be shown to the public? */
+function bmpc_member_is_public( $id ) {
+	return $id && BMPC_MEMBER_TYPE === get_post_type( $id ) && 'publish' === get_post_status( $id )
+		&& 'approved' === bmpc_member_get( $id, 'status' ) && (bool) bmpc_member_get( $id, 'show_in_directory' );
+}
+
+function bmpc_member_url( $id ) {
+	return trailingslashit( bmpc_page_url( 'members' ) ) . (int) $id . '/';
+}
+
+/** The member on the current profile request, or 0. */
+function bmpc_current_member() {
+	$id = absint( get_query_var( 'bmpc_member' ) );
+	return bmpc_member_is_public( $id ) ? $id : 0;
+}
+
+add_action( 'template_redirect', function () {
+	if ( '' === get_query_var( 'bmpc_member' ) || bmpc_current_member() ) { return; }
+	global $wp_query;
+	$wp_query->set_404();
+	status_header( 404 );
+	nocache_headers();
+}, 1 );
+add_filter( 'redirect_canonical', function ( $url ) { return get_query_var( 'bmpc_member' ) ? false : $url; } );
+
+// Title, description and canonical for profiles (core + Rank Math).
+add_filter( 'pre_get_document_title', function ( $title ) {
+	$id = bmpc_current_member();
+	return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $title;
+}, 20 );
+add_filter( 'rank_math/frontend/title', function ( $title ) {
+	$id = bmpc_current_member();
+	return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $title;
+} );
+function bmpc_member_summary( $id ) {
+	$pn  = (string) bmpc_member_get( $id, 'parent_name' );
+	$rel = (string) bmpc_member_get( $id, 'parent_relation' );
+	$d   = (string) bmpc_member_get( $id, 'district' );
+	return trim( get_the_title( $id ) . ( $d ? ', ' . $d : '' ) . '। ' . ( $pn ? 'বীর মুক্তিযোদ্ধা ' . ( $rel ? $rel : 'পিতা/মাতা' ) . ' ' . $pn . '।' : '' ) );
+}
+add_filter( 'rank_math/frontend/description', function ( $d ) { $id = bmpc_current_member(); return $id ? bmpc_member_summary( $id ) : $d; } );
+add_filter( 'rank_math/frontend/canonical', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
+add_filter( 'rank_math/opengraph/url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
+add_filter( 'get_canonical_url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
+
+/** Profile markup (called from page-members.php). */
+function bmpc_member_profile( $id ) {
+	$pn   = (string) bmpc_member_get( $id, 'parent_name' );
+	$rel  = (string) bmpc_member_get( $id, 'parent_relation' );
+	$d    = (string) bmpc_member_get( $id, 'district' );
+	$dv   = (string) bmpc_member_get( $id, 'division' );
+	$no   = (string) bmpc_member_get( $id, 'member_no' );
+	$ini  = (string) get_post_meta( $id, '_bmpc_initial', true );
+	$list = bmpc_page_url( 'members' );
+	ob_start();
+	?>
+	<article class="mprof">
+		<div class="mprof-photo"><?php
+		if ( has_post_thumbnail( $id ) ) {
+			echo get_the_post_thumbnail( $id, 'large', array( 'alt' => get_the_title( $id ), 'fetchpriority' => 'high', 'loading' => 'eager', 'sizes' => '(max-width: 760px) 100vw, 380px' ) );
+		} else {
+			echo '<span aria-hidden="true">' . esc_html( $ini ? $ini : mb_substr( get_the_title( $id ), 0, 1 ) ) . '</span>';
+		}
+		?></div>
+		<div class="mprof-info">
+			<dl>
+				<?php if ( $pn ) : ?><div class="mprof-parent"><dt>বীর মুক্তিযোদ্ধা <?php echo esc_html( $rel ? $rel : 'পিতা/মাতা' ); ?></dt><dd><?php echo esc_html( $pn ); ?></dd></div><?php endif; ?>
+				<?php if ( $d ) : ?><div><dt>জেলা</dt><dd><?php echo esc_html( $d . ( $dv ? ', ' . $dv . ' বিভাগ' : '' ) ); ?></dd></div><?php endif; ?>
+				<?php if ( $no ) : ?><div><dt>সদস্য নম্বর</dt><dd class="mprof-no"><?php echo esc_html( $no ); ?></dd></div><?php endif; ?>
+			</dl>
+			<p class="mprof-note">বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের যাচাইকৃত সদস্য।</p>
+			<div class="mprof-actions">
+				<a class="btn btn-line" href="<?php echo esc_url( $list ); ?>">সদস্য তালিকায় ফিরুন</a>
+				<?php if ( $d ) : ?><a class="btn btn-line" href="<?php echo esc_url( add_query_arg( 'district', $d, $list ) ); ?>"><?php echo esc_html( $d ); ?> জেলার সদস্য</a><?php endif; ?>
+			</div>
+		</div>
+	</article>
+	<?php
 	return ob_get_clean();
 }
