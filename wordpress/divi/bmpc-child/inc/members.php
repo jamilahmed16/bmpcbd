@@ -529,7 +529,7 @@ function bmpc_members_directory() {
 		<?php while ( $res->have_posts() ) : $res->the_post();
 			$id  = get_the_ID();
 			$rel = (string) bmpc_member_get( $id, 'parent_relation' );
-			$rel = $rel ? $rel : 'বীর মুক্তিযোদ্ধা পিতা/মাতা';
+			$rel = bmpc_parent_label( $rel );
 			$pn  = (string) bmpc_member_get( $id, 'parent_name' );
 			$d   = (string) bmpc_member_get( $id, 'district' );
 			$ini = (string) get_post_meta( $id, '_bmpc_initial', true );
@@ -591,6 +591,13 @@ function bmpc_member_is_public( $id ) {
 		&& 'approved' === bmpc_member_get( $id, 'status' ) && (bool) bmpc_member_get( $id, 'show_in_directory' );
 }
 
+/** "বীর মুক্তিযোদ্ধা পিতা" whether the stored relation is "পিতা" or already the full phrase. */
+function bmpc_parent_label( $rel ) {
+	$rel = trim( (string) $rel );
+	if ( '' === $rel ) { return 'বীর মুক্তিযোদ্ধা পিতা/মাতা'; }
+	return false !== mb_strpos( $rel, 'মুক্তিযোদ্ধা' ) ? $rel : 'বীর মুক্তিযোদ্ধা ' . $rel;
+}
+
 function bmpc_member_url( $id ) {
 	return trailingslashit( bmpc_page_url( 'members' ) ) . (int) $id . '/';
 }
@@ -623,12 +630,35 @@ function bmpc_member_summary( $id ) {
 	$pn  = (string) bmpc_member_get( $id, 'parent_name' );
 	$rel = (string) bmpc_member_get( $id, 'parent_relation' );
 	$d   = (string) bmpc_member_get( $id, 'district' );
-	return trim( get_the_title( $id ) . ( $d ? ', ' . $d : '' ) . '। ' . ( $pn ? 'বীর মুক্তিযোদ্ধা ' . ( $rel ? $rel : 'পিতা/মাতা' ) . ' ' . $pn . '।' : '' ) );
+	return trim( get_the_title( $id ) . ( $d ? ', ' . $d : '' ) . '। ' . ( $pn ? bmpc_parent_label( $rel ) . ' ' . $pn . '।' : '' ) );
 }
 add_filter( 'rank_math/frontend/description', function ( $d ) { $id = bmpc_current_member(); return $id ? bmpc_member_summary( $id ) : $d; } );
 add_filter( 'rank_math/frontend/canonical', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
 add_filter( 'rank_math/opengraph/url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
 add_filter( 'get_canonical_url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
+// Yoast SEO (used on bmpc.bd): title, description, canonical, sharing card and schema.
+$bmpc_title = function ( $t ) { $id = bmpc_current_member(); return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $t; };
+$bmpc_desc  = function ( $d ) { $id = bmpc_current_member(); return $id ? bmpc_member_summary( $id ) : $d; };
+$bmpc_url   = function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; };
+foreach ( array( 'wpseo_title', 'wpseo_opengraph_title', 'wpseo_twitter_title' ) as $f ) { add_filter( $f, $bmpc_title, 20 ); }
+foreach ( array( 'wpseo_metadesc', 'wpseo_opengraph_desc', 'wpseo_twitter_description' ) as $f ) { add_filter( $f, $bmpc_desc, 20 ); }
+foreach ( array( 'wpseo_canonical', 'wpseo_opengraph_url' ) as $f ) { add_filter( $f, $bmpc_url, 20 ); }
+add_action( 'wpseo_add_opengraph_images', function ( $images ) {
+	$id = bmpc_current_member();
+	if ( $id && has_post_thumbnail( $id ) && is_object( $images ) && method_exists( $images, 'add_image_by_id' ) ) { $images->add_image_by_id( get_post_thumbnail_id( $id ) ); }
+} );
+add_filter( 'wpseo_schema_webpage', function ( $piece ) {
+	$id = bmpc_current_member();
+	if ( ! $id ) { return $piece; }
+	$url = bmpc_member_url( $id );
+	$piece['@id'] = $url; $piece['url'] = $url; $piece['name'] = get_the_title( $id );
+	unset( $piece['breadcrumb'], $piece['potentialAction'] );
+	return $piece;
+} );
+add_filter( 'wpseo_schema_graph_pieces', function ( $pieces ) {
+	return bmpc_current_member() ? array_filter( $pieces, function ( $p ) { return ! ( $p instanceof \Yoast\WP\SEO\Generators\Schema\Breadcrumb ); } ) : $pieces;
+}, 20 );
+add_action( 'wp', function () { if ( bmpc_current_member() ) { remove_action( 'wp_head', 'wp_oembed_add_discovery_links' ); } } );
 
 /** Profile markup (called from page-members.php). */
 function bmpc_member_profile( $id ) {
@@ -651,7 +681,7 @@ function bmpc_member_profile( $id ) {
 		?></div>
 		<div class="mprof-info">
 			<dl>
-				<?php if ( $pn ) : ?><div class="mprof-parent"><dt>বীর মুক্তিযোদ্ধা <?php echo esc_html( $rel ? $rel : 'পিতা/মাতা' ); ?></dt><dd><?php echo esc_html( $pn ); ?></dd></div><?php endif; ?>
+				<?php if ( $pn ) : ?><div class="mprof-parent"><dt><?php echo esc_html( bmpc_parent_label( $rel ) ); ?></dt><dd><?php echo esc_html( $pn ); ?></dd></div><?php endif; ?>
 				<?php if ( $d ) : ?><div><dt>জেলা</dt><dd><?php echo esc_html( $d . ( $dv ? ', ' . $dv . ' বিভাগ' : '' ) ); ?></dd></div><?php endif; ?>
 				<?php if ( $no ) : ?><div><dt>সদস্য নম্বর</dt><dd class="mprof-no"><?php echo esc_html( $no ); ?></dd></div><?php endif; ?>
 			</dl>
