@@ -71,7 +71,7 @@ function bmpc_form_value( $data, $key ) {
  */
 function bmpc_name_index( $name ) {
 	$n = trim( preg_replace( '/\s+/u', ' ', (string) $name ) );
-	$titles = '(?:মোঃ|মোহাঃ|মো\.|মোছাঃ|মোসাঃ|মোসাম্মৎ|মোছাম্মৎ|মিসেস|মিস|ডাঃ|ডা\.|ইঞ্জিঃ|অ্যাডভোকেট|এডভোকেট|অধ্যাপক|প্রফেসর|Md\.?|Mst\.?|Mrs\.?|Dr\.?)';
+	$titles = '(?:মো(?:হা)?\s*[ঃ:.]|মোছা\s*[ঃ:.]|মোসা\s*[ঃ:.]|মোসাম্মৎ|মোছাম্মৎ|মিসেস|মিস|ডা\s*[ঃ:.]|ইঞ্জি\s*[ঃ:.]|অ্যাডভোকেট|এডভোকেট|অধ্যাপক|প্রফেসর|Md\.?|Mst\.?|Mrs\.?|Dr\.?)';
 	$prev = null;
 	while ( $prev !== $n ) { $prev = $n; $n = trim( preg_replace( '/^' . $titles . '\s*/u', '', $n ) ); }
 	$sort = $n;
