@@ -229,6 +229,62 @@ def constitution(content):
 <section class="slogan"><div class="wrap"><q>{meta["slogan"]}</q></div></section>"""+cta()
     return CONST_CSS, body
 
+# ---------- CENTRAL COUNCIL
+COUNCIL_CSS=COMMON_CSS+"""
+.council{padding-block:64px 96px}
+.council .grp{margin-top:64px}
+.council .grp:first-child{margin-top:0}
+.council .grp-h{display:flex;align-items:baseline;gap:14px;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:26px}
+.council .grp-h h2{font:800 clamp(24px,2.8vw,32px)/1.2 var(--f-display);font-stretch:84%;margin:0}
+.council .grp-h span{font:600 14.5px/1 var(--f-body);color:var(--ink-soft)}
+.council ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:22px}
+.council li{border:2px solid var(--ink);background:var(--field);display:grid;grid-template-rows:auto 1fr;min-width:0}
+.council .ph{aspect-ratio:1;background:radial-gradient(circle at 50% 38%,#1B7A55 0,var(--green) 55%,var(--green-deep) 100%);border-bottom:2px solid var(--ink);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.council .ph img{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}
+.council .tx{padding:14px 16px 16px;display:grid;gap:5px;align-content:start}
+.council b{font:800 19px/1.3 var(--f-display);font-stretch:90%}
+.council .pos{font:600 14.5px/1.45 var(--f-body);color:var(--red)}
+.council .lead ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;max-width:860px}
+.council .lead li{grid-template-columns:minmax(0,.95fr) minmax(0,1fr);grid-template-rows:auto;box-shadow:8px 8px 0 var(--green)}
+.council .lead .ph{border-bottom:0;border-right:2px solid var(--ink)}
+.council .lead .tx{align-content:center;padding:18px 20px}
+.council .lead b{font-size:clamp(21px,2.2vw,25px)}
+.council .lead .pos{font-size:16px}
+@media (max-width:760px){
+ .council{padding-block:40px 64px}
+ .council .grp{margin-top:44px}
+ .council ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .council .tx{padding:10px 12px 12px}
+ .council b{font-size:16.5px}
+ .council .pos{font-size:13.5px}
+ .council .lead ul{grid-template-columns:1fr;gap:18px}
+ .council .lead li{grid-template-columns:150px minmax(0,1fr);box-shadow:5px 5px 0 var(--green)}
+}
+"""
+def council_people(content):
+    meta,b=fm(f"{content}/central-council.md"); people=[]
+    for ln in b.split("\n"):
+        if ln.count("|")==3:
+            n,name,pos,img=ln.split("|"); people.append({"n":int(n),"name":name,"pos":pos,"img":os.path.basename(img)})
+    return meta,people
+def council(content):
+    meta,people=council_people(content)
+    groups=[("নেতৃত্ব",lambda p:p["pos"] in ("চেয়ারম্যান","মহাসচিব"),"lead"),
+            ("ভাইস চেয়ারম্যান",lambda p:"ভাইস চেয়ারম্যান" in p["pos"],""),
+            ("যুগ্ম মহাসচিব",lambda p:p["pos"]=="যুগ্ম মহাসচিব",""),
+            ("সাংগঠনিক সম্পাদক",lambda p:"সাংগঠনিক সম্পাদক" in p["pos"],""),
+            ("সম্পাদকমণ্ডলী",lambda p:True,"")]
+    used=set(); html=""
+    for title,test,cls in groups:
+        ms=[p for p in people if p["n"] not in used and test(p)]
+        if not ms: continue
+        used.update(p["n"] for p in ms)
+        cards="".join(f'<li><div class="ph"><img src="img/{p["img"]}" alt="{p["name"]}, {p["pos"]}" width="600" height="600" loading="lazy"></div><div class="tx"><b>{p["name"]}</b><span class="pos">{p["pos"]}</span></div></li>' for p in ms)
+        html+=f'<div class="grp {cls}"><div class="grp-h"><h2>{title}</h2><span>{bn(len(ms))} জন</span></div><ul>{cards}</ul></div>'
+    body=phero('<a href="about.html">আমাদের সম্পর্কে</a><span aria-hidden="true">/</span><span>কেন্দ্রীয় কাউন্সিল</span>','কেন্দ্রীয় কাউন্সিল',
+               'বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের কেন্দ্রীয় কাউন্সিলের দায়িত্বপ্রাপ্ত নেতৃবৃন্দ।')+f'<section class="council"><div class="wrap">{html}</div></section>'+cta()
+    return COUNCIL_CSS, body
+
 # ---------- MESSAGES
 MSG_CSS=COMMON_CSS+'''
 .msg .wrap{display:grid;grid-template-columns:340px minmax(0,1fr);gap:64px;align-items:start;padding-block:72px 96px}

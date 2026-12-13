@@ -16,7 +16,7 @@ DV = "4.27.4"
 # design file -> WordPress page slug
 PAGES = [("home-concept.html", "home", "হোম"), ("about.html", "about", "আমাদের সম্পর্কে"),
          ("manifesto.html", "manifesto", "ঘোষণাপত্র"), ("constitution.html", "constitution", "গঠনতন্ত্র"),
-         ("objectives.html", "objectives", "লক্ষ্য ও উদ্দেশ্য"), ("chairman.html", "chairman-message", "চেয়ারম্যানের বাণী"),
+         ("objectives.html", "objectives", "লক্ষ্য ও উদ্দেশ্য"), ("central-council.html", "central-council", "কেন্দ্রীয় কাউন্সিল"), ("chairman.html", "chairman-message", "চেয়ারম্যানের বাণী"),
          ("secretary.html", "secretary-general-message", "মহাসচিবের বাণী"), ("join.html", "join", "সদস্য হোন"),
          ("news.html", "news", "সর্বশেষ সংবাদ")]
 SLUG = {f: s for f, s, _ in PAGES}
@@ -151,6 +151,9 @@ ALTS = {"logo.png": seo.ORG_NAME + " লোগো", "logo-full.jpg": seo.ORG_NAM
         "news-eid-reunion-2026.jpg": "BMPC অফিসে ঈদ পুনর্মিলনী ও পরিচিতি সভায় কাউন্সিলের সদস্য ও শুভাকাঙ্ক্ষীরা", "news-eid-reunion-2026-2.jpg": "সভায় আলোচনায় অংশ নিচ্ছেন কাউন্সিলের সদস্য ও শুভাকাঙ্ক্ষীরা",
         "news-ronangoner-sakkhi.jpg": "“রণাঙ্গনের সাক্ষী” পর্বের ভিডিও সাক্ষাৎকারে বীর মুক্তিযোদ্ধা মোঃ আব্দুর রাজ্জাক", "news-ronangoner-sakkhi-2.jpg": "বীর মুক্তিযোদ্ধা মোঃ আব্দুর রাজ্জাকের সঙ্গে কাউন্সিলের নেতৃবৃন্দ", "news-ronangoner-sakkhi-3.jpg": "সাক্ষাৎকার রেকর্ডিংয়ের সময় উপস্থিত কাউন্সিলের নেতৃবৃন্দ",
         "og-default.jpg": seo.ORG_NAME}
+for _l in open(os.path.join(ROOT, "content/central-council.md"), encoding="utf-8"):
+    if _l.count("|") == 3:
+        _n, _name, _pos, _img = _l.strip().split("|"); ALTS[os.path.basename(_img)] = f"{_name}, {_pos}"
 images = [{"file": f, "alt": ALTS.get(f, "")} for f in sorted(os.listdir(os.path.join(DESIGN, "img"))) if not f.startswith("icon-")]
 people = [seo.PEOPLE["chairman.html"], seo.PEOPLE["secretary.html"]]
 json.dump({"pages": pages_out, "posts": posts, "images": images,

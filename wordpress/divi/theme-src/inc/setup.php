@@ -275,6 +275,7 @@ function bmpc_build_menu( $overwrite ) {
 	$add( 'ঘোষণাপত্র', $page( 'manifesto' ), $about );
 	$add( 'গঠনতন্ত্র', $page( 'constitution' ), $about );
 	$add( 'লক্ষ্য ও উদ্দেশ্য', $page( 'objectives' ), $about );
+	$add( 'কেন্দ্রীয় কাউন্সিল', $page( 'central-council' ), $about );
 	$msg = $add( 'বাণী', array( 'menu-item-url' => '#', 'menu-item-type' => 'custom' ) );
 	$add( 'চেয়ারম্যানের বাণী', $page( 'chairman-message' ), $msg );
 	$add( 'মহাসচিবের বাণী', $page( 'secretary-general-message' ), $msg );

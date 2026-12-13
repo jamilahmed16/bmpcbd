@@ -20,6 +20,9 @@ PAGES = {
  "constitution.html": ("constitution/", "গঠনতন্ত্র" + SUFFIX,
    "বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের গঠনতন্ত্র: সাংগঠনিক কাঠামো, সদস্যপদ ও পরিচালনার নিয়মাবলী।",
    "WebPage", "img/og-default.jpg", "গঠনতন্ত্র"),
+ "central-council.html": ("central-council/", "কেন্দ্রীয় কাউন্সিল" + SUFFIX,
+   "বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের কেন্দ্রীয় কাউন্সিল: চেয়ারম্যান, মহাসচিব, ভাইস চেয়ারম্যান, যুগ্ম মহাসচিব ও সম্পাদকমণ্ডলীর ২৯ জন নেতৃবৃন্দ।",
+   "WebPage", "img/council-01.webp", "কেন্দ্রীয় কাউন্সিল"),
  "objectives.html": ("objectives/", "লক্ষ্য ও উদ্দেশ্য" + SUFFIX,
    "কাউন্সিলের ৮টি মূল লক্ষ্য, ৬টি স্বল্পমেয়াদী ও ২৩টি দীর্ঘমেয়াদী উদ্দেশ্য: মুক্তিযুদ্ধের ইতিহাস সংরক্ষণ, মুক্তিযোদ্ধা পরিবারের কল্যাণ ও প্রজন্মের উন্নয়ন।",
    "WebPage", "img/og-default.jpg", "লক্ষ্য ও উদ্দেশ্য"),
@@ -36,7 +39,7 @@ PAGES = {
    "বীর মুক্তিযোদ্ধার সন্তান ও প্রজন্মের জন্য বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের অনলাইন সদস্য আবেদন ফর্ম।",
    "WebPage", "img/og-default.jpg", "সদস্য হোন"),
 }
-PARENT = {"manifesto.html": "about.html", "constitution.html": "about.html", "objectives.html": "about.html"}
+PARENT = {"central-council.html": "about.html", "manifesto.html": "about.html", "constitution.html": "about.html", "objectives.html": "about.html"}
 
 ORG = {"@type": "NGO", "@id": ORG_ID, "name": ORG_NAME,
        "alternateName": ["BMPC", "Bangladesh Muktijoddha Projonmo Council"],

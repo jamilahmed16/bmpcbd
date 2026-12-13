@@ -11,10 +11,10 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="
 LOGO = '<img class="logo" src="img/logo.png" width="68" height="68" alt="">'
 
 NAV=[("index.html","হোম","home",None),
-     (None,"আমাদের সম্পর্কে","about",[("about.html","পরিচিতি ও নীতিমালা"),("manifesto.html","ঘোষণাপত্র"),("constitution.html","গঠনতন্ত্র"),("objectives.html","লক্ষ্য ও উদ্দেশ্য")]),
+     (None,"আমাদের সম্পর্কে","about",[("about.html","পরিচিতি ও নীতিমালা"),("manifesto.html","ঘোষণাপত্র"),("constitution.html","গঠনতন্ত্র"),("objectives.html","লক্ষ্য ও উদ্দেশ্য"),("central-council.html","কেন্দ্রীয় কাউন্সিল")]),
      (None,"বাণী","msg",[("chairman.html","চেয়ারম্যানের বাণী"),("secretary.html","মহাসচিবের বাণী")]),
      ("news.html","সর্বশেষ সংবাদ","news",None),("#footer","যোগাযোগ","contact",None)]
-GROUP={"about":"about","manifesto":"about","constitution":"about","objectives":"about","chairman":"msg","secretary":"msg","news":"news","home":"home"}
+GROUP={"about":"about","manifesto":"about","constitution":"about","objectives":"about","central-council":"about","chairman":"msg","secretary":"msg","news":"news","home":"home"}
 def header(cur):
     g=GROUP.get(cur,cur); nav=""; drop=""
     for href,t,k,sub in NAV:
@@ -43,7 +43,7 @@ SOCIAL = ('<div class="social" aria-label="সামাজিক যোগায
 FOOTER = f'''<footer id="footer"><div class="wrap"><div class="cols">
 <div><a class="brand" href="index.html">{LOGO}<span><b>বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</b></span></a>
 <p class="about-f">মুক্তিযুদ্ধের চেতনা ধারণকারী অরাজনৈতিক সংগঠন। বীর মুক্তিযোদ্ধার সন্তান ও প্রজন্মের ঐক্যবদ্ধ প্ল্যাটফর্ম।</p>{SOCIAL}</div>
-<div><h2 class="fh">সংগঠন</h2><ul><li><a href="about.html">আমাদের সম্পর্কে</a></li><li><a href="manifesto.html">ঘোষণাপত্র</a></li><li><a href="constitution.html">গঠনতন্ত্র</a></li><li><a href="objectives.html">লক্ষ্য ও উদ্দেশ্য</a></li></ul></div>
+<div><h2 class="fh">সংগঠন</h2><ul><li><a href="about.html">আমাদের সম্পর্কে</a></li><li><a href="manifesto.html">ঘোষণাপত্র</a></li><li><a href="constitution.html">গঠনতন্ত্র</a></li><li><a href="objectives.html">লক্ষ্য ও উদ্দেশ্য</a></li><li><a href="central-council.html">কেন্দ্রীয় কাউন্সিল</a></li></ul></div>
 <div><h2 class="fh">অংশ নিন</h2><ul><li><a href="join.html">সদস্য হোন</a></li><li><a href="chairman.html">চেয়ারম্যানের বাণী</a></li><li><a href="secretary.html">মহাসচিবের বাণী</a></li><li><a href="news.html">সর্বশেষ সংবাদ</a></li></ul></div>
 </div><div class="emergency" aria-label="জরুরি হটলাইন"><b>জরুরি নম্বর</b><span><strong>৯৯৯</strong> জাতীয় জরুরি সেবা (পুলিশ, ফায়ার সার্ভিস, অ্যাম্বুলেন্স)</span><span><strong>৩৩৩</strong> সরকারি তথ্য ও সেবা</span><span><strong>১০২</strong> ফায়ার সার্ভিস</span><span><strong>১০৯ / ১০৯২১</strong> নারী ও শিশু নির্যাতন প্রতিরোধ</span><span><strong>১৬২৬৩</strong> স্বাস্থ্য বাতায়ন</span><span><strong>১৬৪৩০</strong> আইনগত সহায়তা</span></div><div class="legal"><span>© ২০২৬ বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</span><span>Developed by Rank On Fire LLC</span></div></div></footer>'''
 
@@ -529,6 +529,7 @@ CONTENT=os.path.dirname(sys.argv[2])
 for fname,key,title,fn in [("about","about","",lambda:pages2.about(CONTENT)),
   ("manifesto","manifesto","",lambda:pages2.manifesto(CONTENT)),
   ("constitution","constitution","",lambda:pages2.constitution(CONTENT)),
+  ("central-council","central-council","",lambda:pages2.council(CONTENT)),
   ("chairman","chairman","",lambda:pages2.message(CONTENT,"message-chairman.md",("message-secretary.md","secretary.html"))),
   ("secretary","secretary","",lambda:pages2.message(CONTENT,"message-secretary.md",("message-chairman.md","chairman.html"))),
   ("news","news","",lambda:pages2.news_list(CONTENT))]:
