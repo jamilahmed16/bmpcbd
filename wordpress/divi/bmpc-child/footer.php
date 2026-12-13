@@ -18,6 +18,7 @@ $cols = array(
 <footer id="footer"><div class="wrap"><div class="cols">
 	<div><a class="brand" href="<?php echo esc_url( home_url( '/' ) ); ?>"><img class="logo" src="<?php echo esc_url( $logo ); ?>" width="68" height="68" alt=""><span><b>বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</b></span></a>
 	<p class="about-f">মুক্তিযুদ্ধের চেতনা ধারণকারী অরাজনৈতিক সংগঠন। বীর মুক্তিযোদ্ধার সন্তান ও প্রজন্মের ঐক্যবদ্ধ প্ল্যাটফর্ম।</p>
+	<address class="addr-f"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span><b>অস্থায়ী ঠিকানা:</b> <a href="https://www.google.com/maps/search/?api=1&query=House%2021/3%2C%20Road%204%2C%20Block%20E%2C%20Section%2012%2C%20Mirpur%2C%20Dhaka%201216" rel="noopener" target="_blank">সেকশন ১২, ব্লক- ই, রোড-৪, বাসা-২১/৩, মিরপুর, ঢাকা ১২১৬।</a></span></address>
 	<div class="social" aria-label="সামাজিক যোগাযোগ">
 		<?php foreach ( $icons as $key => $icon ) : if ( empty( $social[ $key ] ) ) { continue; } ?>
 			<a href="<?php echo esc_url( $social[ $key ] ); ?>" aria-label="<?php echo esc_attr( $icon[0] ); ?>" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><?php echo $icon[1]; // phpcs:ignore -- static SVG ?></svg></a>
