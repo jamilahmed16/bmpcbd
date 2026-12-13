@@ -28,6 +28,7 @@ def link(href):
     base, _, frag = href.partition("#")
     if base == "": return "#" + frag
     if base == "index.html": base = "home-concept.html"
+    if base.startswith("img/"): return "{{IMG:%s}}" % os.path.basename(base)
     if base in SLUG: u = "{{URL:%s}}" % SLUG[base]
     elif base in POSTSTEM: u = "{{POST:%s}}" % POSTSTEM[base]
     elif base == "news-post.html": u = "{{POST:%s}}" % POSTSTEM[NEWS[0]["slug"]]

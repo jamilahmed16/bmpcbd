@@ -114,23 +114,117 @@ def manifesto(content):
     return css, body
 
 # ---------- CONSTITUTION
+CONST_CSS=COMMON_CSS+"""
+.phero .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.btn-paper-line{border:2px solid #FBF3E6;color:#FBF3E6;background:transparent}
+.btn-paper-line:hover{background:#FBF3E6;color:var(--green-deep)}
+.cdoc{padding-block:64px 96px}
+.cdoc .wrap{display:grid;grid-template-columns:270px minmax(0,1fr);gap:48px;align-items:start}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 96px);max-height:calc(100vh - 120px);overflow:auto;border-top:4px solid var(--ink);padding-top:14px;scrollbar-width:thin}
+.toc b{display:block;font:800 19px/1.2 var(--f-display);margin-bottom:10px}
+.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 10px;font:500 14.5px/1.45 var(--f-body);text-decoration:none;color:var(--ink-soft);border-left:3px solid transparent}
+.toc a:hover{color:var(--ink);border-left-color:var(--rule)}
+.toc a[aria-current]{color:var(--green);border-left-color:var(--green);font-weight:600;background:color-mix(in srgb,var(--green) 6%,transparent)}
+.toc-m{display:none}
+.sheet{min-width:0;background:var(--field);border:2px solid var(--ink);box-shadow:10px 10px 0 var(--green);padding:48px clamp(20px,5vw,60px) 56px}
+.sheet .lead{font:600 clamp(18px,1.9vw,20px)/1.8 var(--f-body);border-left:6px solid var(--red);padding:6px 0 6px 18px;margin:36px 0 8px}
+.sheet .clause{padding-top:30px;margin-top:30px;border-top:1px solid var(--rule);scroll-margin-top:100px}
+.sheet .clause:first-child{padding-top:0;margin-top:0;border-top:0}
+.sheet h2{font:800 clamp(24px,2.6vw,30px)/1.3 var(--f-display);font-stretch:86%;margin:0 0 14px}
+.sheet h3{font:700 clamp(19px,2vw,21px)/1.4 var(--f-display);margin:26px 0 10px;color:var(--green)}
+.sheet h4{font:700 17px/1.4 var(--f-body);margin:18px 0 8px}
+.sheet p{font-size:17px;line-height:1.9;margin:0 0 14px}
+.sheet ol.cl,.sheet ul.bl{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.sheet ol.cl li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:4px;font-size:17px;line-height:1.85}
+.sheet ol.cl .n{font-weight:700;color:var(--red)}
+.sheet ul.bl li{position:relative;padding-left:24px;font-size:17px;line-height:1.85}
+.sheet ul.bl li::before{content:"";position:absolute;left:4px;top:.72em;width:8px;height:8px;background:var(--green)}
+.sheet .figs{display:flex;flex-wrap:wrap;gap:18px;margin:6px 0 18px}
+.sheet figure{margin:0;border:2px solid var(--ink);background:#fff;padding:10px;display:grid;gap:8px;justify-items:center}
+.sheet figure img{display:block;height:120px;width:auto;max-width:220px;object-fit:contain}
+.sheet figcaption{font:600 13.5px/1.3 var(--f-body);color:var(--ink-soft)}
+.signs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:44px;padding-top:26px;border-top:2px solid var(--ink)}
+.signs div{display:grid;gap:2px}
+.signs b{font:800 20px/1.3 var(--f-display)}
+.signs span{color:var(--ink-soft);font-size:15.5px}
+.slogan{background:var(--green-deep);color:#FBF3E6;text-align:center}
+.slogan .wrap{padding-block:56px 64px}
+.slogan q{display:block;font:800 clamp(26px,3.8vw,46px)/1.3 var(--f-display);font-stretch:80%;max-width:22em;margin:0 auto;quotes:"“" "”"}
+@media (max-width:980px){
+ .cdoc .wrap{grid-template-columns:1fr;gap:20px}
+ .toc{display:none}
+ .toc-m{display:block;border:2px solid var(--ink);background:var(--field)}
+ .toc-m summary{cursor:pointer;padding:14px 18px;font:800 18px/1.2 var(--f-display);list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:48px}
+ .toc-m summary::-webkit-details-marker{display:none}
+ .toc-m summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px}
+ .toc-m[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+ .toc-m ol{list-style:none;margin:0;padding:0 8px 12px;max-height:60vh;overflow:auto;border-top:1px solid var(--rule)}
+ .toc-m a{display:block;padding:10px;font:500 15px/1.4 var(--f-body);text-decoration:none;border-bottom:1px solid var(--rule)}
+ .sheet{box-shadow:5px 5px 0 var(--green);padding:28px 18px 34px}
+ .sheet ol.cl li{grid-template-columns:2.2em minmax(0,1fr)}
+ .signs{grid-template-columns:1fr}
+ .sheet figure img{height:96px}
+}
+@media print{.toc,.toc-m,.slogan,.cta,.phero .acts{display:none!important}.cdoc .wrap{display:block}.sheet{box-shadow:none;border:0;padding:0}}
+"""
+def _inl(t):
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
 def constitution(content):
-    css=COMMON_CSS+'''
-.wait{padding-block:72px 96px}
-.wait .card{max-width:760px;margin:0 auto;border:2px dashed var(--ink);background:var(--field);padding:44px clamp(20px,5vw,52px);display:grid;gap:18px;justify-items:start}
-.wait h2{font-size:clamp(28px,3.4vw,38px);font-weight:800;font-stretch:82%}
-.wait p{font-size:17px;color:var(--ink-soft)}
-.wait .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
-.btn-line{color:var(--ink)}.btn-line:hover{background:var(--ink);color:var(--paper)}
-'''
-    body=phero('<a href="about.html">আমাদের সম্পর্কে</a><span aria-hidden="true">/</span><span>গঠনতন্ত্র</span>','গঠনতন্ত্র','বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের সাংগঠনিক কাঠামো, সদস্যপদ ও পরিচালনার নিয়মাবলী।')+'''
-<section class="wait"><div class="wrap"><div class="card">
- <h2>গঠনতন্ত্রের পূর্ণ লেখা শীঘ্রই যুক্ত হবে</h2>
- <p>কেন্দ্রীয় কাউন্সিল কর্তৃক অনুমোদিত গঠনতন্ত্র এখানে ধারা অনুযায়ী প্রকাশ করা হবে। ততক্ষণ সংগঠনের ঘোষণাপত্র এবং লক্ষ্য ও উদ্দেশ্য পড়ুন।</p>
- <div class="links"><a class="btn btn-green" href="manifesto.html">ঘোষণাপত্র পড়ুন</a><a class="btn btn-line" href="objectives.html">লক্ষ্য ও উদ্দেশ্য</a></div>
- <p class="note-draft">নকশার নমুনা: গঠনতন্ত্রের লেখা পেলে প্রতিটি ধারা সূচিপত্রসহ এই পাতায় সাজানো হবে।</p>
-</div></div></section>'''
-    return css, body
+    meta,b=fm(f"{content}/constitution.md")
+    LI=re.compile(r"^(\(?[০-৯]+[.)]|\(?[ক-হ][.)])\s*(.*)$")
+    html=[]; toc=[]; sec_open=False; buf=None
+    def flush():
+        nonlocal buf
+        if not buf: return
+        k,items=buf
+        if k=="ol": html.append('<ol class="cl">'+"".join(f'<li><span class="n">{n}</span><span>{_inl(x)}</span></li>' for n,x in items)+'</ol>')
+        elif k=="ul": html.append('<ul class="bl">'+"".join(f'<li>{_inl(x)}</li>' for x in items)+'</ul>')
+        elif k=="fig": html.append('<div class="figs">'+"".join(f'<figure><img src="img/{os.path.basename(s)}" alt="{a}" loading="lazy"><figcaption>{a}</figcaption></figure>' for a,s in items)+'</div>')
+        buf=None
+    def push(k,item):
+        nonlocal buf
+        if buf and buf[0]!=k: flush()
+        if not buf: buf=[k,[]]
+        buf[1].append(item)
+    for ln in b.split("\n"):
+        s=ln.strip()
+        if not s: 
+            if buf and buf[0]=="p": flush()
+            continue
+        if s.startswith("## "):
+            flush()
+            if sec_open: html.append("</div>")
+            h=s[3:]; sid=f"d{len(toc)+1}"; toc.append((sid,h))
+            html.append(f'<div class="clause" id="{sid}"><h2>{_inl(h)}</h2>'); sec_open=True; continue
+        if s.startswith("#### "): flush(); html.append(f"<h4>{_inl(s[5:])}</h4>"); continue
+        if s.startswith("### "): flush(); html.append(f"<h3>{_inl(s[4:])}</h3>"); continue
+        if s.startswith("> "): flush(); html.append(f'<p class="lead">{_inl(s[2:])}</p>'); continue
+        m=re.match(r"!\[(.*?)\]\((.*?)\)",s)
+        if m: push("fig",(m.group(1),m.group(2))); continue
+        if s.startswith("1. "):
+            mm=LI.match(s[3:]); push("ol",(mm.group(1),mm.group(2)) if mm else ("",s[3:])); continue
+        if s.startswith("- "): push("ul",s[2:]); continue
+        flush(); html.append(f"<p>{_inl(s)}</p>")
+    flush()
+    if sec_open: html.append("</div>")
+    def short(h):
+        h=re.split(r"[:ঃ]\s*(\(|$)",h)[0].strip().replace("বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের ","")
+        return h.rstrip(" :ঃ")
+    links="".join(f'<li><a href="#{i}">{short(h)}</a></li>' for i,h in toc)
+    signs="".join(f'<div><b>{n}</b><span>{r}</span><span>বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল (BMPC)</span></div>' for n,r in (x.split("|") for x in meta["signatories"].split(";")))
+    pdf="img/"+os.path.basename(meta["pdf"])
+    hero=phero('<a href="about.html">আমাদের সম্পর্কে</a><span aria-hidden="true">/</span><span>গঠনতন্ত্র</span>','গঠনতন্ত্র',
+               'বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের সাংগঠনিক কাঠামো, সদস্যপদ ও পরিচালনার নিয়মাবলী।')
+    hero=hero.replace('</p></div></div></section>',f'</p><div class="acts"><a class="btn btn-paper" href="{pdf}" download>PDF ডাউনলোড করুন</a><a class="btn btn-paper-line" href="manifesto.html">ঘোষণাপত্র পড়ুন</a></div></div></div></section>',1)
+    body=hero+f"""
+<section class="cdoc"><div class="wrap">
+ <nav class="toc" aria-label="সূচিপত্র"><b>সূচিপত্র</b><ol>{links}</ol></nav>
+ <details class="toc-m"><summary>সূচিপত্র</summary><nav aria-label="সূচিপত্র"><ol>{links}</ol></nav></details>
+ <article class="sheet">{"".join(html)}<div class="signs">{signs}</div></article>
+</div></section>
+<section class="slogan"><div class="wrap"><q>{meta["slogan"]}</q></div></section>"""+cta()
+    return CONST_CSS, body
 
 # ---------- MESSAGES
 MSG_CSS=COMMON_CSS+'''
