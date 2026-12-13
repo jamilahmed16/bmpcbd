@@ -82,11 +82,6 @@
   }, { rootMargin: '-20% 0px -70% 0px' });
   if (io) Object.keys(map).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
   var m = document.querySelector('.toc-m');
-  if (m) m.addEventListener('click', function (e) {
-    var a = e.target.closest('a[href^="#"]'); if (!a) return;
-    var t = document.getElementById(a.getAttribute('href').slice(1)); if (!t) return;
-    e.preventDefault(); m.open = false;
-    t.scrollIntoView({ block: 'start' });
-    if (history.replaceState) history.replaceState(null, '', a.getAttribute('href'));
-  });
+  // Close the list before the jump; the scroll itself is left to the browser / Divi (sections carry their own header offset in CSS).
+  if (m) m.addEventListener('click', function (e) { if (e.target.closest('a[href^="#"]')) m.open = false; });
 })();

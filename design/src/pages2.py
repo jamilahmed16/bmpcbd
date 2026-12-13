@@ -129,8 +129,11 @@ CONST_CSS=COMMON_CSS+"""
 .toc-m{display:none}
 .sheet{min-width:0;background:var(--field);border:2px solid var(--ink);box-shadow:10px 10px 0 var(--green);padding:48px clamp(20px,5vw,60px) 56px}
 .sheet .lead{font:600 clamp(18px,1.9vw,20px)/1.8 var(--f-body);border-left:6px solid var(--red);padding:6px 0 6px 18px;margin:36px 0 8px}
-.sheet .clause{padding-top:30px;margin-top:30px;border-top:1px solid var(--rule);scroll-margin-top:100px}
-.sheet .clause:first-child{padding-top:0;margin-top:0;border-top:0}
+.sheet .clause{position:relative;padding-top:130px;margin-top:-70px;pointer-events:none}
+.sheet .clause>*{pointer-events:auto}
+.sheet .clause::before{content:"";position:absolute;left:0;right:0;top:100px;border-top:1px solid var(--rule)}
+.sheet .clause:first-child{padding-top:100px;margin-top:-100px}
+.sheet .clause:first-child::before{display:none}
 .sheet h2{font:800 clamp(24px,2.6vw,30px)/1.3 var(--f-display);font-stretch:86%;margin:0 0 14px}
 .sheet h3{font:700 clamp(19px,2vw,21px)/1.4 var(--f-display);margin:26px 0 10px;color:var(--green)}
 .sheet h4{font:700 17px/1.4 var(--f-body);margin:18px 0 8px}
