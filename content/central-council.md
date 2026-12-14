@@ -11,7 +11,7 @@ source: Position_1.docx + ছবির ZIP (ছবি ১ = তালিকা�
 5|আমিনুর রহমান|ভাইস চেয়ারম্যান|design/img/council-05.webp
 6|মোঃ ফারুক মাহবুবুর রহমান|ভাইস চেয়ারম্যান|design/img/council-06.webp
 7|আব্দুল্লাহ আল রহমান|ভাইস চেয়ারম্যান|design/img/council-07.webp
-8|মোঃ আল-আমিন|মহাসচিব|design/img/council-08.webp
+8|মোঃ আল আমিন|মহাসচিব|design/img/council-08.webp
 9|মোঃ কামরুল হাসান তুহিন|যুগ্ম মহাসচিব|design/img/council-09.webp
 10|মোঃ মনির হোসেন মনির|যুগ্ম মহাসচিব|design/img/council-10.webp
 11|এস এম মহিউদ্দিন শামীম|যুগ্ম মহাসচিব|design/img/council-11.webp

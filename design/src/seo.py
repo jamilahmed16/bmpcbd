@@ -42,7 +42,7 @@ PAGES = {
 PARENT = {"central-council.html": "about.html", "manifesto.html": "about.html", "constitution.html": "about.html", "objectives.html": "about.html"}
 
 ORG = {"@type": "NGO", "@id": ORG_ID, "name": ORG_NAME,
-       "alternateName": ["BMPC", "Bangladesh Muktijoddha Projonmo Council"],
+       "alternateName": ["BMPC", "Bangladesh Muktijoddha Projanma Council"],
        "url": PROD, "logo": {"@type": "ImageObject", "url": PROD + "wp-content/uploads/bmpc-logo.png"},
        "description": "মুক্তিযুদ্ধের চেতনা ধারণকারী বীর মুক্তিযোদ্ধার সন্তান ও প্রজন্মের অরাজনৈতিক সংগঠন।",
        "areaServed": {"@type": "Country", "name": "Bangladesh"}, "inLanguage": "bn-BD",

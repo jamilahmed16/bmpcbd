@@ -618,11 +618,11 @@ add_filter( 'redirect_canonical', function ( $url ) { return get_query_var( 'bmp
 // Title, description and canonical for profiles (core + Rank Math).
 add_filter( 'pre_get_document_title', function ( $title ) {
 	$id = bmpc_current_member();
-	return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $title;
+	return $id ? get_the_title( $id ) . ' – সদস্য | BMPC' : $title;
 }, 20 );
 add_filter( 'rank_math/frontend/title', function ( $title ) {
 	$id = bmpc_current_member();
-	return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $title;
+	return $id ? get_the_title( $id ) . ' – সদস্য | BMPC' : $title;
 } );
 function bmpc_member_summary( $id ) {
 	$pn  = (string) bmpc_member_get( $id, 'parent_name' );
@@ -635,7 +635,7 @@ add_filter( 'rank_math/frontend/canonical', function ( $u ) { $id = bmpc_current
 add_filter( 'rank_math/opengraph/url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
 add_filter( 'get_canonical_url', function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; } );
 // Yoast SEO (used on bmpc.bd): title, description, canonical, sharing card and schema.
-$bmpc_title = function ( $t ) { $id = bmpc_current_member(); return $id ? get_the_title( $id ) . ' – সদস্য – বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল' : $t; };
+$bmpc_title = function ( $t ) { $id = bmpc_current_member(); return $id ? get_the_title( $id ) . ' – সদস্য | BMPC' : $t; };
 $bmpc_desc  = function ( $d ) { $id = bmpc_current_member(); return $id ? bmpc_member_summary( $id ) : $d; };
 $bmpc_url   = function ( $u ) { $id = bmpc_current_member(); return $id ? bmpc_member_url( $id ) : $u; };
 foreach ( array( 'wpseo_title', 'wpseo_opengraph_title', 'wpseo_twitter_title' ) as $f ) { add_filter( $f, $bmpc_title, 20 ); }
