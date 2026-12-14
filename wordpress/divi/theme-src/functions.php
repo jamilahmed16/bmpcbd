@@ -4,7 +4,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'BMPC_VER', '1.1.21' );
+define( 'BMPC_VER', '1.1.22' );
 define( 'BMPC_DIR', get_stylesheet_directory() );
 define( 'BMPC_URI', get_stylesheet_directory_uri() );
 
@@ -63,6 +63,12 @@ add_action( 'init', function () {
 	if ( ! is_admin() && ! is_user_logged_in() ) { wp_deregister_script( 'heartbeat' ); } // Divi's visual builder still gets it
 }, 1 );
 add_filter( 'heartbeat_settings', function ( $settings ) { $settings['interval'] = 60; return $settings; } );
+
+/** The site is written in Bangla: say so to browsers, screen readers, Google and link previews. */
+add_filter( 'language_attributes', function ( $out ) {
+	return is_admin() ? $out : preg_replace( '/lang="[^"]*"/', 'lang="bn-BD"', $out );
+} );
+add_filter( 'wpseo_locale', function () { return 'bn_BD'; } );
 
 /** Body classes used to scope each page's styles. */
 add_filter( 'body_class', function ( $classes ) {

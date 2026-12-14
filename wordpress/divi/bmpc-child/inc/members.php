@@ -658,6 +658,13 @@ add_filter( 'wpseo_schema_graph_pieces', function ( $pieces ) {
 }, 20 );
 add_action( 'wp', function () { if ( bmpc_current_member() ) { remove_action( 'wp_head', 'wp_oembed_add_discovery_links' ); } } );
 
+// Member profiles hold private people's names and their parents' names: visible on the site, kept out of search results.
+add_filter( 'wpseo_robots', function ( $robots ) { return bmpc_current_member() ? 'noindex, follow' : $robots; } );
+add_filter( 'wpseo_robots_array', function ( $robots ) {
+	if ( bmpc_current_member() ) { $robots['index'] = 'noindex'; $robots['follow'] = 'follow'; }
+	return $robots;
+} );
+
 /** Profile markup (called from page-members.php). */
 function bmpc_member_profile( $id ) {
 	$pn   = (string) bmpc_member_get( $id, 'parent_name' );
