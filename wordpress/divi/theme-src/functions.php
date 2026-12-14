@@ -4,7 +4,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'BMPC_VER', '1.1.22' );
+define( 'BMPC_VER', '1.1.23' );
 define( 'BMPC_DIR', get_stylesheet_directory() );
 define( 'BMPC_URI', get_stylesheet_directory_uri() );
 
@@ -69,6 +69,24 @@ add_filter( 'language_attributes', function ( $out ) {
 	return is_admin() ? $out : preg_replace( '/lang="[^"]*"/', 'lang="bn-BD"', $out );
 } );
 add_filter( 'wpseo_locale', function () { return 'bn_BD'; } );
+add_filter( 'wpseo_og_locale', function () { return 'bn_BD'; } );
+add_filter( 'wpseo_schema_graph', function ( $graph ) {
+	array_walk_recursive( $graph, function ( &$v, $k ) { if ( 'inLanguage' === $k ) { $v = 'bn-BD'; } } );
+	return $graph;
+} );
+
+/** News photos are inserted as plain <img> tags: mark Media Library images so WordPress adds srcset (phones get small files). */
+add_filter( 'the_content', function ( $html ) {
+	if ( false === strpos( $html, '/wp-content/uploads/' ) ) { return $html; }
+	return preg_replace_callback( '/<img\b(?![^>]*\bwp-image-)([^>]*?)src="([^"]+\/wp-content\/uploads\/[^"]+)"([^>]*)>/', function ( $m ) {
+		$id = attachment_url_to_postid( $m[2] );
+		if ( ! $id ) { return $m[0]; }
+		$tag = $m[0];
+		$tag = preg_match( '/\sclass="/', $tag ) ? preg_replace( '/\sclass="/', ' class="wp-image-' . $id . ' ', $tag, 1 ) : str_replace( '<img', '<img class="wp-image-' . $id . '"', $tag );
+		if ( false === strpos( $tag, 'sizes=' ) ) { $tag = str_replace( '<img', '<img sizes="(max-width: 760px) 92vw, 380px"', $tag ); }
+		return $tag;
+	}, $html );
+}, 9 );
 
 /** Body classes used to scope each page's styles. */
 add_filter( 'body_class', function ( $classes ) {

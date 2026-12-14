@@ -280,7 +280,7 @@ def council(content):
         if not ms: continue
         used.update(p["n"] for p in ms)
         load=lambda i:'fetchpriority="high"' if cls=="lead" and i==0 else ('loading="eager"' if cls=="lead" else 'loading="lazy"')
-        cards="".join(f'<li><div class="ph"><img src="img/{p["img"]}" alt="{p["name"]}, {p["pos"]}" width="600" height="600" {load(i)} decoding="async"></div><div class="tx"><b>{p["name"]}</b><span class="pos">{p["pos"]}</span></div></li>' for i,p in enumerate(ms))
+        cards="".join(f'<li><div class="ph"><img src="img/{p["img"]}" srcset="img/{p["img"].replace('.webp','-300.webp')} 300w, img/{p["img"]} 600w" sizes="{'(max-width:760px) 150px, 300px' if cls=='lead' else '(max-width:760px) 46vw, 190px'}" alt="{p["name"]}, {p["pos"]}" width="600" height="600" {load(i)} decoding="async"></div><div class="tx"><b>{p["name"]}</b><span class="pos">{p["pos"]}</span></div></li>' for i,p in enumerate(ms))
         html+=f'<div class="grp {cls}"><div class="grp-h"><h2>{title}</h2><span>{bn(len(ms))} জন</span></div><ul>{cards}</ul></div>'
     body=phero('<a href="about.html">আমাদের সম্পর্কে</a><span aria-hidden="true">/</span><span>কেন্দ্রীয় কাউন্সিল</span>','কেন্দ্রীয় কাউন্সিল',
                'বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিলের কেন্দ্রীয় কাউন্সিলের দায়িত্বপ্রাপ্ত নেতৃবৃন্দ।')+f'<section class="council"><div class="wrap">{html}</div></section>'+cta()

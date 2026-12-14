@@ -105,6 +105,7 @@ for fname, slug, title in PAGES:
     for a in main.find_all("a", href=True): a["href"] = link(a["href"])
     for im in main.find_all("img", src=True):
         if im["src"].startswith("img/"): im["src"] = "{{IMG:%s}}" % os.path.basename(im["src"])
+        if im.get("srcset"): im["srcset"] = re.sub(r"img/([^\s,]+)", lambda m: "{{IMG:%s}}" % m.group(1), im["srcset"])
     if slug == "home":
         ns = main.select_one("a.nstory")
         if ns: ns.replace_with("[bmpc_latest_news]")
