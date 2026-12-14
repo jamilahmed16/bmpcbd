@@ -3,6 +3,8 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 $logo   = BMPC_URI . '/assets/img/logo-192.webp';
 $social = bmpc_social();
+// Office map link: an exact Google Maps link can be saved in the option bmpc_map_url; otherwise a precise search.
+$map    = get_option( 'bmpc_map_url' ) ? get_option( 'bmpc_map_url' ) : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( 'Road 4, Block E, Section 12, Pallabi, Mirpur, Dhaka 1216' );
 $icons  = array(
 	'facebook'  => array( 'Facebook', '<path fill="currentColor" d="M14 8h3V4h-3c-2.8 0-4 1.7-4 4.2V10H7v4h3v8h4v-8h3l1-4h-4V8.6c0-.4.3-.6.6-.6z"/>' ),
 	'x'         => array( 'X', '<path fill="currentColor" d="M17.7 3h3.1l-6.8 7.8L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L1.8 3h6.4l4.4 5.9zm-1.1 16.2h1.7L7.5 4.7H5.7z"/>' ),
@@ -18,7 +20,7 @@ $cols = array(
 <footer id="footer"><div class="wrap"><div class="cols">
 	<div><a class="brand" href="<?php echo esc_url( home_url( '/' ) ); ?>"><img class="logo" src="<?php echo esc_url( $logo ); ?>" width="68" height="68" alt=""><span><b>বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</b></span></a>
 	<p class="about-f">মুক্তিযুদ্ধের চেতনা ধারণকারী অরাজনৈতিক সংগঠন। বীর মুক্তিযোদ্ধার সন্তান ও প্রজন্মের ঐক্যবদ্ধ প্ল্যাটফর্ম।</p>
-	<address class="addr-f"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span><b>অস্থায়ী ঠিকানা:</b> <a href="https://www.google.com/maps/search/?api=1&query=House%2021/3%2C%20Road%204%2C%20Block%20E%2C%20Section%2012%2C%20Mirpur%2C%20Dhaka%201216" rel="noopener" target="_blank">সেকশন ১২, ব্লক- ই, রোড-৪, বাসা-২১/৩, মিরপুর, ঢাকা ১২১৬।</a></span></address>
+	<address class="addr-f"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span><b>অস্থায়ী ঠিকানা:</b> <a href="<?php echo esc_url( $map ); ?>" rel="noopener" target="_blank">সেকশন ১২, ব্লক- ই, রোড-৪, বাসা-২১/৩, মিরপুর, ঢাকা ১২১৬।</a></span></address>
 	<div class="social" aria-label="সামাজিক যোগাযোগ">
 		<?php foreach ( $icons as $key => $icon ) : if ( empty( $social[ $key ] ) ) { continue; } ?>
 			<a href="<?php echo esc_url( $social[ $key ] ); ?>" aria-label="<?php echo esc_attr( $icon[0] ); ?>" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><?php echo $icon[1]; // phpcs:ignore -- static SVG ?></svg></a>
