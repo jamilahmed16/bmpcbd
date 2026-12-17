@@ -32,7 +32,7 @@ $cols = array(
 		<?php foreach ( $links as $slug => $label ) : ?><li><a href="<?php echo esc_url( bmpc_page_url( $slug ) ); ?>"><?php echo esc_html( $label ); ?></a></li><?php endforeach; ?>
 	</ul></div>
 	<?php endforeach; ?>
-</div><?php echo '<div class="emergency" aria-label="জরুরি হটলাইন"><b>জরুরি নম্বর</b><span><strong>৯৯৯</strong> জাতীয় জরুরি সেবা (পুলিশ, ফায়ার সার্ভিস, অ্যাম্বুলেন্স)</span><span><strong>৩৩৩</strong> সরকারি তথ্য ও সেবা</span><span><strong>১০২</strong> ফায়ার সার্ভিস</span><span><strong>১০৯ / ১০৯২১</strong> নারী ও শিশু নির্যাতন প্রতিরোধ</span><span><strong>১৬২৬৩</strong> স্বাস্থ্য বাতায়ন</span><span><strong>১৬৪৩০</strong> আইনগত সহায়তা</span></div>'; ?><div class="legal"><span>© <?php echo esc_html( bmpc_bn_num( wp_date( 'Y' ) ) ); ?> বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</span><span>Developed by Rank On Fire LLC</span></div></div></footer>
+</div><?php echo '<div class="emergency" aria-label="জরুরি হটলাইন"><b>জরুরি নম্বর</b><span><strong>৯৯৯</strong> জাতীয় জরুরি সেবা (পুলিশ, ফায়ার সার্ভিস, অ্যাম্বুলেন্স)</span><span><strong>৩৩৩</strong> সরকারি তথ্য ও সেবা</span><span><strong>১০২</strong> ফায়ার সার্ভিস</span><span><strong>১০৯ / ১০৯২১</strong> নারী ও শিশু নির্যাতন প্রতিরোধ</span><span><strong>১৬২৬৩</strong> স্বাস্থ্য বাতায়ন</span><span><strong>১৬৪৩০</strong> আইনগত সহায়তা</span></div>'; ?><div class="legal"><span>© <?php echo esc_html( bmpc_bn_num( wp_date( 'Y' ) ) ); ?> বাংলাদেশ মুক্তিযোদ্ধা প্রজন্ম কাউন্সিল</span><span>Developed by Ranks On Fire LLC</span></div></div></footer>
 </div><!-- #et-main-area -->
 </div><!-- #page-container -->
 <?php wp_footer(); ?>
